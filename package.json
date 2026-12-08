@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-  "build": "node ./node_modules/typescript/bin/tsc --noEmit && vite build",
-    "preview": "vite preview",
+ "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build"    "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
