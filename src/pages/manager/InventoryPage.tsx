@@ -1,0 +1,172 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useSearchParams } from "react-router-dom";
+import { Modal } from "../../components/Modal";
+import { useToast } from "../../components/Toast";
+import { Field, PageHeader, Pager, StockBadge, TableWrap, Td, Th, btnGhost, btnPrimary, inputCls } from "../../components/ui";
+import { useApi } from "../../hooks/useApi";
+import { useDebounce } from "../../hooks/useDebounce";
+import { api, errorMessage } from "../../services/api";
+import type { Branch, InventorySummary, Matrix, Paged, Product, StockItem } from "../../types";
+import { formatGHS } from "../../utils/format";
+import { addStockSchema, adjustSchema } from "../../validations/management";
+
+function AddStock({ branches, onClose, onSaved }: { branches: Branch[]; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const products = useApi<{ products: Product[] }>("/products", { pageSize: 100, status: "active" });
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ branchId: string; productId: string; quantity: string; reason: string }>({
+    resolver: zodResolver(addStockSchema), defaultValues: { reason: "" },
+  });
+  const submit = async (v: { branchId: string; productId: string; quantity: string; reason: string }) => {
+    try {
+      await api.post("/inventory/add-stock", { branchId: Number(v.branchId), productId: Number(v.productId), quantity: Number(v.quantity), reason: v.reason || undefined });
+      toast("Stock added"); onSaved();
+    } catch (e) { toast(errorMessage(e), "error"); }
+  };
+  return (
+    <Modal title="Add stock to a branch" onClose={onClose}>
+      <form onSubmit={handleSubmit(submit)} noValidate>
+        <Field label="Branch" error={errors.branchId?.message}>
+          <select className={inputCls} {...register("branchId")}><option value="">Choose a branch</option>
+            {branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        </Field>
+        <Field label="Product" error={errors.productId?.message}>
+          <select className={inputCls} {...register("productId")}><option value="">{products.loading ? "Loading…" : "Choose a product"}</option>
+            {products.data?.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </Field>
+        <Field label="Quantity to add" error={errors.quantity?.message}><input inputMode="numeric" className={inputCls} {...register("quantity")} /></Field>
+        <Field label="Reason (required after the first stock entry)" error={errors.reason?.message}><input className={inputCls} {...register("reason")} /></Field>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+          <button className={btnPrimary} disabled={isSubmitting}>{isSubmitting ? "Adding…" : "Add stock"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function Adjust({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ newQuantity: string; reason: string }>({
+    resolver: zodResolver(adjustSchema), defaultValues: { newQuantity: String(item.quantity), reason: "" },
+  });
+  const submit = async (v: { newQuantity: string; reason: string }) => {
+    try {
+      await api.post("/inventory/adjust", { branchId: item.branchId, productId: item.productId, newQuantity: Number(v.newQuantity), reason: v.reason });
+      toast("Stock adjusted"); onSaved();
+    } catch (e) { toast(errorMessage(e), "error"); }
+  };
+  return (
+    <Modal title={`Adjust ${item.productName}`} onClose={onClose}>
+      <p className="mb-3 text-sm text-ink-soft">{item.branchName}: {item.quantity} on hand now. Enter the quantity you counted.</p>
+      <form onSubmit={handleSubmit(submit)} noValidate>
+        <Field label="Counted quantity" error={errors.newQuantity?.message}><input inputMode="numeric" className={inputCls} {...register("newQuantity")} /></Field>
+        <Field label="Reason" error={errors.reason?.message}><input className={inputCls} placeholder="e.g. Stock count, damaged, expired" {...register("reason")} /></Field>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+          <button className={btnPrimary} disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save adjustment"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function MatrixView({ search }: { search: string }) {
+  const [page, setPage] = useState(1);
+  const { data, error, loading } = useApi<Matrix & Paged>("/inventory/matrix", { search: search || undefined, page });
+  if (error) return <p role="alert" className="mt-4 text-danger">{error}</p>;
+  if (loading && !data) return <p className="mt-4 text-sm" role="status">Loading…</p>;
+  if (!data) return null;
+  return (
+    <>
+      <TableWrap>
+        <thead><tr><Th>Product</Th>{data.branches.map(b => <Th key={b.id}>{b.name}</Th>)}<Th>Total</Th></tr></thead>
+        <tbody>
+          {data.rows.map(r => (
+            <tr key={r.productId}>
+              <Td>{r.name}<div className="text-xs text-ink-soft">{r.category}</div></Td>
+              {data.branches.map(b => {
+                const q = r.stock[b.id];
+                return <Td key={b.id} className={q === undefined ? "text-ink-soft" : q === 0 ? "text-danger font-medium" : q <= r.minStockLevel ? "font-medium" : ""}>{q ?? "—"}</Td>;
+              })}
+              <Td className="font-semibold">{r.total}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </TableWrap>
+      <p className="mt-2 text-xs text-ink-soft">A dash means that branch has never been given stock of the product.</p>
+      <Pager meta={data} onPage={setPage} />
+    </>
+  );
+}
+
+export function InventoryPage() {
+  const [params] = useSearchParams();
+  const [branchId, setBranchId] = useState(params.get("branchId") ?? "");
+  const [status, setStatus] = useState(params.get("status") ?? "all");
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState<"list" | "compare">("list");
+  const [page, setPage] = useState(1);
+  const q = useDebounce(search);
+  const [modal, setModal] = useState<"add" | StockItem | null>(null);
+
+  const branches = useApi<{ branches: Branch[] }>("/branches");
+  const summary = useApi<InventorySummary>("/inventory/summary");
+  const list = useApi<{ items: StockItem[] } & Paged>("/inventory", { branchId: branchId || undefined, status, search: q || undefined, page });
+  const done = () => { setModal(null); list.reload(); summary.reload(); };
+
+  const t = summary.data?.total;
+  const cards: [string, string][] = t ? [["Units on hand", String(t.units)], ["Stock value (at cost)", formatGHS(t.value)], ["Low stock", String(t.lowStock)], ["Out of stock", String(t.outOfStock)]] : [];
+
+  return (
+    <div>
+      <PageHeader title="Inventory" action={<button className={btnPrimary} onClick={() => setModal("add")}>Add stock</button>} />
+      <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {cards.map(([l, v]) => <div key={l} className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">{l}</dt><dd className="text-2xl font-bold">{v}</dd></div>)}
+      </dl>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <input aria-label="Search products" placeholder="Search by product name" className={`${inputCls} !mt-0 max-w-xs`} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        {view === "list" && <>
+          <select aria-label="Branch" className={`${inputCls} !mt-0 max-w-[12rem]`} value={branchId} onChange={e => { setBranchId(e.target.value); setPage(1); }}>
+            <option value="">All branches</option>{branches.data?.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <select aria-label="Stock level" className={`${inputCls} !mt-0 max-w-[11rem]`} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
+            <option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option>
+          </select>
+        </>}
+        <div className="ml-auto flex gap-2" role="group" aria-label="View">
+          <button className={view === "list" ? btnPrimary : btnGhost} onClick={() => setView("list")}>By branch</button>
+          <button className={view === "compare" ? btnPrimary : btnGhost} onClick={() => setView("compare")}>Compare branches</button>
+        </div>
+      </div>
+
+      {view === "compare" ? <MatrixView search={q} /> : (<>
+        {list.error && <p role="alert" className="mt-4 text-danger">{list.error}</p>}
+        {list.loading && !list.data ? <p className="mt-4 text-sm" role="status">Loading…</p> : list.data && (<>
+          <TableWrap>
+            <thead><tr><Th>Product</Th><Th>Branch</Th><Th>On hand</Th><Th>Reserved</Th><Th>Damaged</Th><Th>Value</Th><Th>Level</Th><Th /></tr></thead>
+            <tbody>
+              {list.data.items.length === 0 && <tr><Td className="text-ink-soft">No stock records match. Use “Add stock” to give a branch its first stock.</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
+              {list.data.items.map(i => (
+                <tr key={i.id}>
+                  <Td>{i.productName}<div className="text-xs text-ink-soft">{i.categoryName}</div></Td><Td>{i.branchName}</Td>
+                  <Td className="font-semibold">{i.quantity}</Td><Td>{i.reservedQty}</Td><Td>{i.damagedQty}</Td>
+                  <Td>{i.stockValue ? formatGHS(i.stockValue) : "—"}</Td><Td><StockBadge state={i.state} /></Td>
+                  <Td className="whitespace-nowrap text-right">
+                    <button className={btnGhost} onClick={() => setModal(i)}>Adjust</button>{" "}
+                    <Link className={btnGhost + " inline-block"} to={`/manager/stock-history?productId=${i.productId}&branchId=${i.branchId}`}>History</Link>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+          <Pager meta={list.data} onPage={setPage} />
+        </>)}
+      </>)}
+
+      {modal === "add" && <AddStock branches={branches.data?.branches ?? []} onClose={() => setModal(null)} onSaved={done} />}
+      {modal && modal !== "add" && <Adjust item={modal} onClose={() => setModal(null)} onSaved={done} />}
+    </div>
+  );
+}

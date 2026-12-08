@@ -1,0 +1,119 @@
+export type Role = "MANAGER" | "SELLER";
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: Role;
+  branchId: number | null;
+}
+
+export interface Branch {
+  id: number;
+  code: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+  sellerCount?: number;
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; fields?: { path: string; message: string }[] };
+}
+
+export interface Paged { page: number; pageSize: number; total: number; totalPages: number }
+
+export interface Category { id: number; name: string; isActive: boolean; productCount?: number }
+
+export interface Product {
+  id: number; name: string; description: string | null; categoryId: number;
+  costPrice?: string; // present for Managers only
+  sellingPrice: string; minStockLevel: number; isActive: boolean;
+  category: { id: number; name: string };
+}
+
+export interface UserRow {
+  id: number; name: string; email: string; role: Role; branchId: number | null; isActive: boolean;
+  lastLoginAt: string | null; branch: { id: number; code: string; name: string } | null;
+}
+
+export type StockState = "OK" | "LOW" | "OUT";
+export interface StockItem {
+  id: number; branchId: number; branchName: string; productId: number; productName: string; categoryName: string;
+  quantity: number; available: number; minStockLevel: number; state: StockState; sellingPrice: string;
+  reservedQty?: number; damagedQty?: number; costPrice?: string; stockValue?: string; isActive?: boolean; // Manager only
+}
+export interface InventorySummary {
+  total: { units: number; damaged: number; value: string; outOfStock: number; lowStock: number };
+  branches: { branchId: number; branchName: string; units: number; damaged: number; value: string; outOfStock: number; lowStock: number }[];
+}
+export interface Matrix {
+  branches: { id: number; name: string; code: string }[];
+  rows: { productId: number; name: string; category: string; minStockLevel: number; stock: Record<string, number>; total: number }[];
+}
+export interface Movement {
+  id: string; createdAt: string; type: string; quantityChange: number; balanceAfter: number; reason: string | null;
+  branchId: number; branchName: string; productId: number; productName: string; createdBy: string | null;
+}
+export interface Supplier { id: number; name: string; phone: string | null; email: string | null; address: string | null; isActive: boolean }
+export interface PurchaseItem { id: number; productId: number; productName: string; quantityOrdered: number; quantityReceived: number; unitCost: string }
+export interface Purchase {
+  id: number; status: "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED"; invoiceRef: string | null; notes: string | null;
+  purchaseDate: string; totalCost: string; supplier: { id: number; name: string }; branch: { id: number; name: string }; items: PurchaseItem[];
+}
+
+export interface SaleItemRow { id: number; productId: number; productName: string; quantity: number; unitPrice: string; lineTotal: string }
+export interface PaymentRow { id: number; method: "CASH" | "MOBILE_MONEY" | "CARD" | "OTHER"; methodLabel: string | null; status: string; amount: string; amountTendered: string | null; changeGiven: string | null; paidAt: string | null; checkoutUrl: string | null; failureReason: string | null; payerPhone: string | null }
+export interface Sale {
+  id: number; saleNumber: string | null; status: string; createdAt: string; completedAt: string | null; receiptNumber: string | null; customerPhone: string | null;
+  subtotal: string; discountName: string | null; discountAmount: string; taxName: string | null; taxRatePercent: string | null; taxMode: string | null;
+  taxAmount: string; total: string; seller: { id: number; name: string }; branch: { id: number; name: string; code: string };
+  items: SaleItemRow[]; payments: PaymentRow[];
+}
+export interface Quote {
+  lines: { productId: number; name: string; unitPrice: string; quantity: number; lineTotal: string; available: number; insufficient: boolean }[];
+  subtotal: string; discountName: string | null; discountAmount: string; taxName: string | null; taxMode: string; taxRatePercent: string | null; taxAmount: string; total: string;
+}
+export interface DiscountRule { id: number; name: string; type: "PERCENT" | "FIXED"; value: string; startsAt: string | null; endsAt: string | null; isActive: boolean }
+export interface SalesSummary {
+  period: string; count: number; total: string; discounts: string; taxes: string;
+  byMethod: { method: string; count: number; total: string }[]; byBranch: { branchId: number; branchName: string; count: number; total: string }[];
+}
+export interface TaxConfig { enabled: boolean; name: string; ratePercent: string; mode: "EXCLUSIVE" | "INCLUSIVE" }
+
+export interface PaymentsConfig { mode: "mock" | "hubtel"; requirePhoneOtp: boolean; otherMethods: string[] }
+export interface ReceiptData {
+  saleId: number; companyName: string; branchName: string; receiptNumber: string; saleNumber: string; issuedAt: string; sellerName: string; customerPhone: string | null;
+  items: { name: string; quantity: number; unitPrice: string; lineTotal: string }[];
+  subtotal: string; discountName: string | null; discountAmount: string; taxName: string | null; taxRatePercent: string | null; taxMode: string | null; taxAmount: string; total: string;
+  payments: { method: string; label: string; amount: string; tendered: string | null; change: string | null }[];
+  sms: { status: string; providerStatus: string | null; recipient: string; at: string } | null;
+}
+export interface PaymentLogRow {
+  id: number; createdAt: string; status: string; method: string; methodLabel: string | null; amount: string; reference: string | null; provider: string | null;
+  failureReason: string | null; lastCheckedAt: string | null; paidAt: string | null; sale: { id: number; saleNumber: string | null; status: string }; branchName: string; sellerName: string;
+}
+export interface SmsLogRow {
+  id: number; createdAt: string; purpose: string; recipient: string; status: string; providerStatus: string | null; provider: string; error: string | null; saleId: number | null; saleNumber: string | null;
+}
+export interface AuditLogRow {
+  id: string; createdAt: string; actor: string; action: string; entity: string | null; entityId: string | null; ip: string | null; metadata: unknown;
+}
+
+export interface TransferItem { id: number; productId: number; productName: string; requestedQty: number; approvedQty: number; dispatchedQty: number; receivedQty: number; writtenOffQty: number; outstandingQty: number }
+export interface BranchRef { id: number; name: string; code: string }
+export interface Transfer {
+  id: number; reference: string | null; status: string; reason: string; fromBranch: BranchRef; toBranch: BranchRef;
+  requestedBy: string | null; approvedBy: string | null; dispatchedBy: string | null; receivedBy: string | null;
+  requestedAt: string; approvedAt: string | null; dispatchedAt: string | null; receivedAt: string | null;
+  rejectionReason: string | null; discrepancyNotes: string | null; items: TransferItem[];
+}
+export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; description: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean; voidReason: string | null }
+export interface ReturnRow {
+  id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED"; reason: string;
+  requestedBy: string | null; decidedBy: string | null; decisionNote: string | null; requestedAt: string; decidedAt: string | null;
+  items: { id: number; saleItemId: number; productName: string; quantity: number; condition: "SELLABLE" | "DAMAGED"; unitPrice: string; lineRefund: string | null }[];
+  refund: { amount: string; taxAmount: string; method: string; reference: string | null; processedAt: string } | null;
+}
