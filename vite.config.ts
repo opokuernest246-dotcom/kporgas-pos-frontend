@@ -1,14 +1,28 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
 
-const configDir = dirname(fileURLToPath(import.meta.url));
-
-export default defineConfig(({ mode }) => {
-  const { PORT = "4000" } = loadEnv(mode, resolve(configDir, "../backend"), "PORT");
-  return {
-    plugins: [react()],
-    server: { port: 9000, proxy: { "/api": { target: `http://localhost:${PORT}`, changeOrigin: false } } },
-  };
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": {
+        target: "https://kporgas-pos-backend.onrender.com",
+        changeOrigin: true,
+        secure: true,
+        cookieDomainRewrite: "localhost",
+        configure: (proxy) => {
+          proxy.on("proxyRes", (proxyRes) => {
+            const cookies = proxyRes.headers["set-cookie"];
+            if (cookies) {
+              proxyRes.headers["set-cookie"] = cookies.map((cookie) =>
+                cookie
+                  .replace(/;\s*Secure/gi, "")
+                  .replace(/;\s*SameSite=None/gi, "; SameSite=Lax")
+              );
+            }
+          });
+        },
+      },
+    },
+  },
 });
