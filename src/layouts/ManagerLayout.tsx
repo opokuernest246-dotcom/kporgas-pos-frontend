@@ -15,7 +15,7 @@ const nav = [
   { to: "/manager/categories", label: "Categories", ready: true },
   { to: "/manager/expenses", label: "Expenses", ready: true },
   { to: "/manager/daily", label: "Daily closing", ready: true },
-  { to: "/manager/audit", label: "Stock audit", ready: true },
+  { to: "/manager/stock-audit", label: "Stock audit", ready: true },
   { to: "/manager/reports", label: "Reports", ready: true },
   { to: "/manager/branches", label: "Branches", ready: true },
   { to: "/manager/sellers", label: "Sellers", ready: true },

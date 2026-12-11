@@ -64,7 +64,7 @@ export default function App() {
           <Route path="returns" element={<ReturnsPage manager />} />
           <Route path="daily" element={<DailyReportPage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route path="audit" element={<StockAuditPage />} />
+          <Route path="stock-audit" element={<StockAuditPage />} />
           <Route path="sms-logs" element={<SmsLogsPage />} />
           <Route path="audit-log" element={<AuditLogsPage />} />
           <Route path="profile" element={<ManagerProfilePage />} />
