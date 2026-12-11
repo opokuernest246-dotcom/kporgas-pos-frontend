@@ -29,6 +29,7 @@ import { MyStockPage } from "./pages/seller/MyStockPage";
 import { ManagerDashboard } from "./pages/manager/ManagerDashboard";
 import { AuditLogsPage } from "./pages/manager/AuditLogsPage";
 import { ManagerProfilePage } from "./pages/manager/ManagerProfilePage";
+import { StockAuditPage } from "./pages/manager/StockAuditPage";
 import { SellerDashboard } from "./pages/seller/SellerDashboard";
 import { ProtectedRoute, homeFor } from "./routes/ProtectedRoute";
 
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="returns" element={<ReturnsPage manager />} />
           <Route path="daily" element={<DailyReportPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="audit" element={<StockAuditPage />} />
           <Route path="sms-logs" element={<SmsLogsPage />} />
           <Route path="audit-log" element={<AuditLogsPage />} />
           <Route path="profile" element={<ManagerProfilePage />} />
