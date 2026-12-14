@@ -16,7 +16,7 @@ function ProductModal({ product, categories, onClose, onSaved }: { product: Prod
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ProductForm>({
     resolver: zodResolver(productSchema),
     defaultValues: {
-      name: product?.name ?? "", categoryId: product ? String(product.categoryId) : "", description: product?.description ?? "",
+      name: product?.name ?? "", categoryId: product ? String(product.categoryId) : "",
       costPrice: product?.costPrice ? Number(product.costPrice).toFixed(2) : "", sellingPrice: product ? Number(product.sellingPrice).toFixed(2) : "",
       minStockLevel: String(product?.minStockLevel ?? 0), isActive: product?.isActive ?? true,
     },
@@ -38,7 +38,6 @@ function ProductModal({ product, categories, onClose, onSaved }: { product: Prod
             {categories.filter(c => c.isActive || c.id === product?.categoryId).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </Field>
-        <Field label="Description" error={errors.description?.message}><textarea rows={2} className={inputCls} {...register("description")} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Cost price (GH₵)" error={errors.costPrice?.message}><input inputMode="decimal" className={inputCls} {...register("costPrice")} /></Field>
           <Field label="Selling price (GH₵)" error={errors.sellingPrice?.message}><input inputMode="decimal" className={inputCls} {...register("sellingPrice")} /></Field>

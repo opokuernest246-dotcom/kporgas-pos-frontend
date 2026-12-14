@@ -19,7 +19,7 @@ function ExpenseModal({ expense, branches, onClose, onSaved }: { expense: Expens
   const toast = useToast();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ExpenseForm>({
     resolver: zodResolver(expenseSchema),
-    defaultValues: { branchId: expense ? String(expense.branchId) : "", category: expense?.category ?? "", description: expense?.description ?? "", amount: expense?.amount ?? "",
+    defaultValues: { branchId: expense ? String(expense.branchId) : "", category: expense?.category ?? "", amount: expense?.amount ?? "",
       expenseDate: expense?.expenseDate ?? new Date().toISOString().slice(0, 10), reference: expense?.reference ?? "", notes: expense?.notes ?? "" },
   });
   const submit = async (v: ExpenseForm) => {
@@ -34,7 +34,6 @@ function ExpenseModal({ expense, branches, onClose, onSaved }: { expense: Expens
       <form onSubmit={handleSubmit(submit)} noValidate>
         <Field label="Branch" error={errors.branchId?.message}><select className={inputCls} disabled={!!expense} {...register("branchId")}><option value="">Choose…</option>{branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
         <Field label="Category" error={errors.category?.message}><select className={inputCls} {...register("category")}><option value="">Choose…</option>{CATS.map(c => <option key={c} value={c}>{label(c)}</option>)}</select></Field>
-        <Field label="Description" error={errors.description?.message}><input className={inputCls} {...register("description")} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Amount (GH₵)" error={errors.amount?.message}><input inputMode="decimal" className={inputCls} {...register("amount")} /></Field>
           <Field label="Date" error={errors.expenseDate?.message}><input type="date" className={inputCls} {...register("expenseDate")} /></Field>
@@ -77,13 +76,13 @@ export function ExpensesPage() {
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data ? <p className="mt-4 text-sm" role="status">Loading…</p> : data && (<>
         <TableWrap>
-          <thead><tr><Th>Date</Th><Th>Branch</Th><Th>Category</Th><Th>Description</Th><Th>Amount</Th><Th /></tr></thead>
+          <thead><tr><Th>Date</Th><Th>Branch</Th><Th>Category</Th><Th>Reference / notes</Th><Th>Amount</Th><Th /></tr></thead>
           <tbody>
             {data.expenses.length === 0 && <tr><Td className="text-ink-soft">No expenses match.</Td><Td /><Td /><Td /><Td /><Td /></tr>}
             {data.expenses.map(e => (
               <tr key={e.id} className={e.voided ? "opacity-50" : ""}>
                 <Td className="whitespace-nowrap">{e.expenseDate}</Td><Td>{e.branchName}</Td><Td>{label(e.category)}</Td>
-                <Td>{e.description}{e.reference && <span className="text-xs text-ink-soft"> · {e.reference}</span>}{e.voided && <div className="text-xs text-danger">Voided: {e.voidReason}</div>}</Td>
+                <Td>{e.notes ?? "—"}{e.reference && <div className="text-xs text-ink-soft">Ref: {e.reference}</div>}{e.voided && <div className="text-xs text-danger">Voided: {e.voidReason}</div>}</Td>
                 <Td className={`font-semibold ${e.voided ? "line-through" : ""}`}>{formatGHS(e.amount)}</Td>
                 <Td className="whitespace-nowrap text-right">{!e.voided && <><button className={btnGhost} onClick={() => setEditing(e)}>Edit</button>{" "}<button className={btnGhost} onClick={() => setVoiding(e)}>Void</button></>}</Td>
               </tr>))}

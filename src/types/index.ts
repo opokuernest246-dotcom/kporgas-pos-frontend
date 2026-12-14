@@ -28,7 +28,7 @@ export interface Paged { page: number; pageSize: number; total: number; totalPag
 export interface Category { id: number; name: string; isActive: boolean; productCount?: number }
 
 export interface Product {
-  id: number; name: string; description: string | null; categoryId: number;
+  id: number; name: string; categoryId: number;
   costPrice?: string; // present for Managers only
   sellingPrice: string; minStockLevel: number; isActive: boolean;
   category: { id: number; name: string };
@@ -111,7 +111,7 @@ export interface Transfer {
   requestedAt: string; approvedAt: string | null; dispatchedAt: string | null; receivedAt: string | null;
   rejectionReason: string | null; discrepancyNotes: string | null; items: TransferItem[];
 }
-export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; description: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean; voidReason: string | null }
+export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean; voidReason: string | null }
 export interface ReturnRow {
   id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED"; reason: string;
   requestedBy: string | null; decidedBy: string | null; decisionNote: string | null; requestedAt: string; decidedAt: string | null;

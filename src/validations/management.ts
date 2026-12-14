@@ -25,7 +25,6 @@ export const categorySchema = z.object({ name: z.string().trim().min(2, "Enter a
 export const productSchema = z.object({
   name: z.string().trim().min(2, "Enter the product name.").max(190),
   categoryId: z.string().min(1, "Choose a category."),
-  description: z.string().trim().max(2000),
   costPrice: money,
   sellingPrice: money.refine(v => Number(v) > 0, "Selling price must be above 0."),
   minStockLevel: z.string().trim().regex(/^\d+$/, "Enter a whole number."),
@@ -87,7 +86,6 @@ export type TransferForm = z.infer<typeof transferSchema>;
 
 export const expenseSchema = z.object({
   branchId: z.string().min(1, "Choose a branch."), category: z.string().min(1, "Choose a category."),
-  description: z.string().trim().min(2, "Describe the expense.").max(255),
   amount: money.refine(v => Number(v) > 0, "Amount must be above 0."), expenseDate: z.string().min(1, "Choose a date."),
   reference: z.string().trim().max(80), notes: z.string().trim().max(500),
 });
