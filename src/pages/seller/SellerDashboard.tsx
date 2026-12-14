@@ -3,7 +3,7 @@ import { METHOD_LABEL } from "../../components/SalesList";
 import { btnPrimary } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
-import type { Branch, Paged, Sale, SalesSummary } from "../../types";
+import type { Branch, Paged, Sale, SalesSummary, StockItem } from "../../types";
 import { formatGHS } from "../../utils/format";
 
 export function SellerDashboard() {
@@ -11,7 +11,13 @@ export function SellerDashboard() {
   const branch = useApi<{ branch: Branch }>(`/branches/${user?.branchId}`, undefined, !!user?.branchId);
   const summary = useApi<SalesSummary>("/sales/summary");
   const recent = useApi<{ sales: Sale[] } & Paged>("/sales", { pageSize: 5 });
+  const stock = useApi<{ items: StockItem[] } & Paged>("/inventory", { pageSize: 100 });
   const s = summary.data;
+  const stockTotals = stock.data?.items.reduce((totals, item) => ({
+    received: totals.received + (item.receivedQty ?? 0),
+    sold: totals.sold + (item.soldQty ?? 0),
+    left: totals.left + item.available,
+  }), { received: 0, sold: 0, left: 0 });
 
   return (
     <div>
@@ -28,6 +34,13 @@ export function SellerDashboard() {
       {s && s.byMethod.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">{s.byMethod.map(m => <li key={m.method} className="rounded border border-rule bg-white px-3 py-1">{METHOD_LABEL[m.method]}: {formatGHS(m.total)} ({m.count})</li>)}</ul>
       )}
+
+      <h2 className="mt-8 text-lg font-semibold">Stock items</h2>
+      <dl className="mt-2 grid grid-cols-3 gap-3">
+        <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Received</dt><dd className="text-2xl font-bold">{stockTotals?.received ?? "…"}</dd></div>
+        <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Sold</dt><dd className="text-2xl font-bold">{stockTotals?.sold ?? "…"}</dd></div>
+        <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Left</dt><dd className="text-2xl font-bold">{stockTotals?.left ?? "…"}</dd></div>
+      </dl>
 
       <div className="mt-8 flex items-center justify-between"><h2 className="text-lg font-semibold">Recent transactions</h2><Link to="/seller/sales" className="text-sm underline">See all</Link></div>
       <ul className="mt-2 divide-y divide-rule border border-rule bg-white">

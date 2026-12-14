@@ -43,6 +43,7 @@ export type StockState = "OK" | "LOW" | "OUT";
 export interface StockItem {
   id: number; branchId: number; branchName: string; productId: number; productName: string; categoryName: string;
   quantity: number; available: number; minStockLevel: number; state: StockState; sellingPrice: string;
+  receivedQty?: number; soldQty?: number;
   reservedQty?: number; damagedQty?: number; costPrice?: string; stockValue?: string; isActive?: boolean; // Manager only
 }
 export interface InventorySummary {

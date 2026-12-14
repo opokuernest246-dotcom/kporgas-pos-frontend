@@ -18,7 +18,12 @@ export function MyStockPage() {
         {data?.items.map(i => (
           <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <div><div className="font-medium">{i.productName}</div><div className="text-sm text-ink-soft">{formatGHS(i.sellingPrice)}</div></div>
-            <div className="text-right"><div className="text-lg font-semibold">{i.available}</div><StockBadge state={i.state} /></div>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div><div className="text-xs text-ink-soft">Received</div><div className="text-lg font-semibold">{i.receivedQty ?? 0}</div></div>
+              <div><div className="text-xs text-ink-soft">Sold</div><div className="text-lg font-semibold">{i.soldQty ?? 0}</div></div>
+              <div><div className="text-xs text-ink-soft">Left</div><div className="text-lg font-semibold">{i.available}</div></div>
+            </div>
+            <div className="text-right"><StockBadge state={i.state} /></div>
           </li>
         ))}
         {data && data.items.length === 0 && <li className="px-4 py-3 text-sm text-ink-soft">No stock found{q ? ` for “${q}”` : ""}. Ask the Manager if your branch has not been given stock yet.</li>}

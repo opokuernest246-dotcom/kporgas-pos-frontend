@@ -15,12 +15,12 @@ type AuditRow = {
   reservedQty: number; damagedQty: number; matchesLive: boolean | null; unitsInTransit: number;
   costPrice: string; valueAtCost: string;
 };
-type ProductTotal = { productId: number; productName: string; categoryName: string; sold: number; leftNow: number; unitsInTransit: number; valueAtCost: string };
+type ProductTotal = { productId: number; productName: string; categoryName: string; received: number; sold: number; transferredOut: number; leftNow: number; unitsInTransit: number; valueAtCost: string };
 type StockAudit = Paged & {
   rows: AuditRow[];
   branches: { id: number; name: string }[];
   productTotals: ProductTotal[];
-  grandTotals: { sold: number; leftNow: number; valueAtCost: string; mismatchCount: number };
+  grandTotals: { received: number; sold: number; transferredOut: number; leftNow: number; valueAtCost: string; mismatchCount: number };
 };
 type View = "product" | "branch";
 
@@ -76,9 +76,11 @@ export function StockAuditPage() {
       {report.error && <p role="alert" className="mt-4 text-danger">{report.error}</p>}
       {report.loading && !data && <p className="mt-4 text-sm" role="status">Loading…</p>}
       {data && <>
-        <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-6">
           <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Products on this page</dt><dd className="text-xl font-bold">{data.productTotals.length}</dd></div>
+          <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Units received on this page</dt><dd className="text-xl font-bold">{data.grandTotals.received}</dd></div>
           <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Units sold on this page</dt><dd className="text-xl font-bold">{data.grandTotals.sold}</dd></div>
+          <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Units sent out on this page</dt><dd className="text-xl font-bold">{data.grandTotals.transferredOut}</dd></div>
           <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Units left now on this page</dt><dd className="text-xl font-bold">{data.grandTotals.leftNow}</dd></div>
           <div className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">Mismatches on this page</dt><dd className={`text-xl font-bold ${data.grandTotals.mismatchCount ? "text-danger" : ""}`}>{data.grandTotals.mismatchCount}</dd></div>
         </dl>
@@ -86,7 +88,7 @@ export function StockAuditPage() {
 
         {view === "product" ? (
           <TableWrap>
-            <thead><tr><Th>Product</Th>{data.branches.map(branch => <Th key={branch.id}>{branch.name}<br />Sold / Left</Th>)}<Th>Company sold</Th><Th>Company left</Th></tr></thead>
+            <thead><tr><Th>Product</Th>{data.branches.map(branch => <Th key={branch.id}>{branch.name}<br />Received / Sold / Sent / Left</Th>)}<Th>Company received</Th><Th>Company sold</Th><Th>Company sent</Th><Th>Company left</Th></tr></thead>
             <tbody>
               {data.productTotals.map(product => {
                 const productRows = data.rows.filter(row => row.productId === product.productId);
@@ -96,13 +98,14 @@ export function StockAuditPage() {
                     {mismatch && <div className="mt-1 text-xs font-medium">Does not match live stock, investigate</div>}</Td>
                   {data.branches.map(branch => {
                     const row = productRows.find(item => item.branchId === branch.id);
-                    return <Td key={branch.id}>{row ? `${row.sold} / ${row.leftNow}` : "0 / 0"}</Td>;
+                    const received = row ? row.supplierReceived + row.fromOtherBranches + row.sellableReturns : 0;
+                    return <Td key={branch.id}>{row ? `${received} / ${row.sold} / ${row.transferredOut} / ${row.leftNow}` : "0 / 0 / 0 / 0"}</Td>;
                   })}
-                  <Td>{product.sold}</Td><Td className="font-semibold">{product.leftNow}</Td>
+                  <Td>{product.received}</Td><Td>{product.sold}</Td><Td>{product.transferredOut}</Td><Td className="font-semibold">{product.leftNow}</Td>
                 </tr>;
               })}
               {data.productTotals.length === 0 && <tr><Td className="text-ink-soft">No products match these filters.</Td>
-                {data.branches.map(branch => <Td key={branch.id} />)}<Td /><Td /></tr>}
+                {data.branches.map(branch => <Td key={branch.id} />)}<Td /><Td /><Td /><Td /></tr>}
             </tbody>
           </TableWrap>
         ) : data.branches.map(branch => {
