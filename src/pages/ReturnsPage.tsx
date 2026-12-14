@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Modal } from "../components/Modal";
-import { ReasonDialog } from "../components/ReasonDialog";
 import { useToast } from "../components/Toast";
 import { PageHeader, Pager, TableWrap, Td, Th, btnGhost, btnPrimary, inputCls } from "../components/ui";
 import { useApi } from "../hooks/useApi";
@@ -24,7 +23,6 @@ function ApproveModal({ r, onClose, onDone }: { r: ReturnRow; onClose: () => voi
   };
   return (
     <Modal title={`Approve refund for ${r.saleNumber}`} onClose={onClose}>
-      <p className="text-sm text-ink-soft">Reason: {r.reason}</p>
       <ul className="mt-2 divide-y divide-rule">{r.items.map(i => (
         <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span>{i.productName} ×{i.quantity}</span>
           <select aria-label={`Condition of ${i.productName}`} className="rounded border border-rule px-2 py-1" value={cond[i.id]} onChange={e => setCond(s => ({ ...s, [i.id]: e.target.value }))}>
@@ -43,7 +41,6 @@ export function ReturnsPage({ manager }: { manager: boolean }) {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [approve, setApprove] = useState<ReturnRow | null>(null);
-  const [reject, setReject] = useState<ReturnRow | null>(null);
   const { data, error, loading, reload } = useApi<{ returns: ReturnRow[] } & Paged>("/returns", { status: status || undefined, page });
   return (
     <div>
@@ -54,22 +51,20 @@ export function ReturnsPage({ manager }: { manager: boolean }) {
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data ? <p className="mt-4 text-sm" role="status">Loading…</p> : data && (<>
         <TableWrap>
-          <thead><tr><Th>Sale</Th><Th>Items</Th><Th>Reason</Th><Th>Status</Th><Th>Refund</Th><Th /></tr></thead>
+          <thead><tr><Th>Sale</Th><Th>Items</Th><Th>Status</Th><Th>Refund</Th><Th /></tr></thead>
           <tbody>
             {data.returns.length === 0 && <tr><Td className="text-ink-soft">No returns.</Td><Td /><Td /><Td /><Td /><Td /></tr>}
             {data.returns.map(r => (
               <tr key={r.id}><Td className="whitespace-nowrap font-medium">{r.saleNumber}<div className="text-xs font-normal text-ink-soft">{r.branch.name} · {r.requestedBy}</div></Td>
-                <Td>{r.items.map(i => `${i.productName} ×${i.quantity}${i.condition === "DAMAGED" ? " (damaged)" : ""}`).join(", ")}</Td><Td>{r.reason}</Td>
+                <Td>{r.items.map(i => `${i.productName} ×${i.quantity}${i.condition === "DAMAGED" ? " (damaged)" : ""}`).join(", ")}</Td>
                 <Td>{STATUS[r.status]}{r.decisionNote && <div className="text-xs text-ink-soft">{r.decisionNote}</div>}</Td>
                 <Td className="font-semibold">{r.refund ? formatGHS(r.refund.amount) : "—"}</Td>
-                <Td className="whitespace-nowrap text-right">{manager && r.status === "REQUESTED" && <><button className={btnPrimary} onClick={() => setApprove(r)}>Approve</button>{" "}<button className={btnGhost} onClick={() => setReject(r)}>Reject</button></>}</Td></tr>))}
+                <Td className="whitespace-nowrap text-right">{manager && r.status === "REQUESTED" && <><button className={btnPrimary} onClick={() => setApprove(r)}>Approve</button>{" "}<button className={btnGhost} onClick={async () => { try { await api.post(`/returns/${r.id}/reject`, {}); toast("Return rejected"); reload(); } catch (e) { toast(errorMessage(e), "error"); } }}>Reject</button></>}</Td></tr>))}
           </tbody>
         </TableWrap>
         <Pager meta={data} onPage={setPage} />
       </>)}
       {approve && <ApproveModal r={approve} onClose={() => setApprove(null)} onDone={() => { setApprove(null); reload(); }} />}
-      {reject && <ReasonDialog title="Reject this return?" confirmLabel="Reject return" onCancel={() => setReject(null)}
-        onConfirm={async reason => { try { await api.post(`/returns/${reject.id}/reject`, { reason }); toast("Return rejected"); setReject(null); reload(); } catch (e) { toast(errorMessage(e), "error"); } }} />}
     </div>
   );
 }

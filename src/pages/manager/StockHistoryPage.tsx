@@ -40,15 +40,15 @@ export function StockHistoryPage() {
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data ? <p className="mt-4 text-sm" role="status">Loading…</p> : data && (<>
         <TableWrap>
-          <thead><tr><Th>When</Th><Th>Branch</Th><Th>Product</Th><Th>Type</Th><Th>Change</Th><Th>Balance</Th><Th>Reason</Th><Th>By</Th></tr></thead>
+          <thead><tr><Th>When</Th><Th>Branch</Th><Th>Product</Th><Th>Type</Th><Th>Change</Th><Th>Balance</Th><Th>By</Th></tr></thead>
           <tbody>
-            {data.movements.length === 0 && <tr><Td className="text-ink-soft">No stock movements match these filters.</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
+            {data.movements.length === 0 && <tr><Td className="text-ink-soft">No stock movements match these filters.</Td><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
             {data.movements.map(m => (
               <tr key={m.id}>
                 <Td className="whitespace-nowrap">{new Date(m.createdAt).toLocaleString("en-GH")}</Td><Td>{m.branchName}</Td><Td>{m.productName}</Td>
                 <Td>{MOVEMENT_LABELS[m.type] ?? m.type}</Td>
                 <Td className={`font-semibold ${m.quantityChange < 0 ? "text-danger" : "text-leaf-dark"}`}>{m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}</Td>
-                <Td>{m.balanceAfter}</Td><Td>{m.reason ?? "—"}</Td><Td>{m.createdBy ?? "—"}</Td>
+                <Td>{m.balanceAfter}</Td><Td>{m.createdBy ?? "—"}</Td>
               </tr>
             ))}
           </tbody>

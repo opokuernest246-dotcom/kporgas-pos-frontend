@@ -55,7 +55,7 @@ export interface Matrix {
   rows: { productId: number; name: string; category: string; minStockLevel: number; stock: Record<string, number>; total: number }[];
 }
 export interface Movement {
-  id: string; createdAt: string; type: string; quantityChange: number; balanceAfter: number; reason: string | null;
+  id: string; createdAt: string; type: string; quantityChange: number; balanceAfter: number;
   branchId: number; branchName: string; productId: number; productName: string; createdBy: string | null;
 }
 export interface Supplier { id: number; name: string; phone: string | null; email: string | null; address: string | null; isActive: boolean }
@@ -106,14 +106,14 @@ export interface AuditLogRow {
 export interface TransferItem { id: number; productId: number; productName: string; requestedQty: number; approvedQty: number; dispatchedQty: number; receivedQty: number; writtenOffQty: number; outstandingQty: number }
 export interface BranchRef { id: number; name: string; code: string }
 export interface Transfer {
-  id: number; reference: string | null; status: string; reason: string; fromBranch: BranchRef; toBranch: BranchRef;
+  id: number; reference: string | null; status: string; fromBranch: BranchRef; toBranch: BranchRef;
   requestedBy: string | null; approvedBy: string | null; dispatchedBy: string | null; receivedBy: string | null;
   requestedAt: string; approvedAt: string | null; dispatchedAt: string | null; receivedAt: string | null;
-  rejectionReason: string | null; discrepancyNotes: string | null; items: TransferItem[];
+  discrepancyNotes: string | null; items: TransferItem[];
 }
-export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean; voidReason: string | null }
+export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean }
 export interface ReturnRow {
-  id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED"; reason: string;
+  id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED";
   requestedBy: string | null; decidedBy: string | null; decisionNote: string | null; requestedAt: string; decidedAt: string | null;
   items: { id: number; saleItemId: number; productName: string; quantity: number; condition: "SELLABLE" | "DAMAGED"; unitPrice: string; lineRefund: string | null }[];
   refund: { amount: string; taxAmount: string; method: string; reference: string | null; processedAt: string } | null;

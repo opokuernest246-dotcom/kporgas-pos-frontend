@@ -15,12 +15,12 @@ import { addStockSchema, adjustSchema } from "../../validations/management";
 function AddStock({ branches, onClose, onSaved }: { branches: Branch[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const products = useApi<{ products: Product[] }>("/products", { pageSize: 100, status: "active" });
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ branchId: string; productId: string; quantity: string; reason: string }>({
-    resolver: zodResolver(addStockSchema), defaultValues: { reason: "" },
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ branchId: string; productId: string; quantity: string }>({
+    resolver: zodResolver(addStockSchema),
   });
-  const submit = async (v: { branchId: string; productId: string; quantity: string; reason: string }) => {
+  const submit = async (v: { branchId: string; productId: string; quantity: string }) => {
     try {
-      await api.post("/inventory/add-stock", { branchId: Number(v.branchId), productId: Number(v.productId), quantity: Number(v.quantity), reason: v.reason || undefined });
+      await api.post("/inventory/add-stock", { branchId: Number(v.branchId), productId: Number(v.productId), quantity: Number(v.quantity) });
       toast("Stock added"); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
   };
@@ -36,7 +36,6 @@ function AddStock({ branches, onClose, onSaved }: { branches: Branch[]; onClose:
             {products.data?.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         </Field>
         <Field label="Quantity to add" error={errors.quantity?.message}><input inputMode="numeric" className={inputCls} {...register("quantity")} /></Field>
-        <Field label="Reason (required after the first stock entry)" error={errors.reason?.message}><input className={inputCls} {...register("reason")} /></Field>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
           <button className={btnPrimary} disabled={isSubmitting}>{isSubmitting ? "Adding…" : "Add stock"}</button>
@@ -48,12 +47,12 @@ function AddStock({ branches, onClose, onSaved }: { branches: Branch[]; onClose:
 
 function Adjust({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ newQuantity: string; reason: string }>({
-    resolver: zodResolver(adjustSchema), defaultValues: { newQuantity: String(item.quantity), reason: "" },
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ newQuantity: string }>({
+    resolver: zodResolver(adjustSchema), defaultValues: { newQuantity: String(item.quantity) },
   });
-  const submit = async (v: { newQuantity: string; reason: string }) => {
+  const submit = async (v: { newQuantity: string }) => {
     try {
-      await api.post("/inventory/adjust", { branchId: item.branchId, productId: item.productId, newQuantity: Number(v.newQuantity), reason: v.reason });
+      await api.post("/inventory/adjust", { branchId: item.branchId, productId: item.productId, newQuantity: Number(v.newQuantity) });
       toast("Stock adjusted"); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
   };
@@ -62,7 +61,6 @@ function Adjust({ item, onClose, onSaved }: { item: StockItem; onClose: () => vo
       <p className="mb-3 text-sm text-ink-soft">{item.branchName}: {item.quantity} on hand now. Enter the quantity you counted.</p>
       <form onSubmit={handleSubmit(submit)} noValidate>
         <Field label="Counted quantity" error={errors.newQuantity?.message}><input inputMode="numeric" className={inputCls} {...register("newQuantity")} /></Field>
-        <Field label="Reason" error={errors.reason?.message}><input className={inputCls} placeholder="e.g. Stock count, damaged, expired" {...register("reason")} /></Field>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
           <button className={btnPrimary} disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save adjustment"}</button>

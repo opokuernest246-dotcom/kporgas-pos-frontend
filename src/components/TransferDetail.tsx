@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Modal } from "./Modal";
-import { ReasonDialog } from "./ReasonDialog";
 import { useToast } from "./Toast";
 import { btnGhost, btnPrimary, inputCls } from "./ui";
 import { useApi } from "../hooks/useApi";
@@ -21,7 +20,6 @@ export function TransferDetail({ id, manager, onClose, onChanged }: { id: number
   const [lost, setLost] = useState<Record<number, string>>({});
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<"reject" | "cancel" | null>(null);
   const waiting = t && (t.status === "IN_TRANSIT" || t.status === "PARTIALLY_RECEIVED");
 
   const run = async (what: string, body: object = {}, ok = "Done") => {
@@ -40,13 +38,11 @@ export function TransferDetail({ id, manager, onClose, onChanged }: { id: number
       {t && (<>
         <p className="text-sm"><strong>{t.fromBranch.name}</strong> → <strong>{t.toBranch.name}</strong></p>
         <p className="mt-1 inline-block rounded bg-marigold/20 px-2 py-0.5 text-xs font-medium">{TRANSFER_STATUS[t.status] ?? t.status}</p>
-        <p className="mt-2 text-sm text-ink-soft">Reason: {t.reason}</p>
         <ul className="mt-1 text-xs text-ink-soft">
           <li>Requested {fmt(t.requestedAt)}{t.requestedBy ? ` by ${t.requestedBy}` : ""}</li>
           {t.approvedAt && <li>Approved {fmt(t.approvedAt)}{t.approvedBy ? ` by ${t.approvedBy}` : ""}</li>}
           {t.dispatchedAt && <li>Dispatched {fmt(t.dispatchedAt)}{t.dispatchedBy ? ` by ${t.dispatchedBy}` : ""}</li>}
           {t.receivedAt && <li>Last receipt {fmt(t.receivedAt)}{t.receivedBy ? ` by ${t.receivedBy}` : ""}</li>}
-          {t.rejectionReason && <li className="text-danger">Reason given: {t.rejectionReason}</li>}
         </ul>
 
         <table className="mt-3 w-full text-sm">
@@ -79,15 +75,13 @@ export function TransferDetail({ id, manager, onClose, onChanged }: { id: number
 
         {manager && (<div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-rule pt-3">
           {t.status === "PENDING_APPROVAL" && <>
-            <button className={btnGhost} onClick={() => setDialog("reject")}>Reject</button>
+            <button className={btnGhost} disabled={busy} onClick={() => run("reject", {}, "Transfer rejected")}>Reject</button>
             <button className={btnPrimary} disabled={busy} onClick={() => run("approve", {}, "Approved. Stock reserved at the sending branch.")}>Approve</button></>}
           {t.status === "APPROVED" && <>
-            <button className={btnGhost} onClick={() => setDialog("cancel")}>Cancel transfer</button>
+            <button className={btnGhost} disabled={busy} onClick={() => run("cancel", {}, "Transfer cancelled. Reserved stock released.")}>Cancel transfer</button>
             <button className={btnPrimary} disabled={busy} onClick={() => run("dispatch", {}, "Dispatched. Stock left the sending branch and is now in transit.")}>Confirm dispatch</button></>}
         </div>)}
         <div className="mt-3 text-right"><button className={btnGhost} onClick={onClose}>Close</button></div>
-        {dialog && <ReasonDialog title={dialog === "reject" ? "Reject transfer" : "Cancel transfer"} confirmLabel={dialog === "reject" ? "Reject" : "Cancel transfer"}
-          onCancel={() => setDialog(null)} onConfirm={async r => { await run(dialog, { reason: r }, dialog === "reject" ? "Transfer rejected" : "Transfer cancelled. Reserved stock released."); setDialog(null); }} />}
       </>)}
     </Modal>
   );

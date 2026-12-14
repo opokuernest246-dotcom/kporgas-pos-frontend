@@ -1,8 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Modal } from "../../components/Modal";
-import { ReasonDialog } from "../../components/ReasonDialog";
+import { ConfirmDialog, Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { Field, PageHeader, Pager, TableWrap, Td, Th, btnGhost, btnPrimary, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
@@ -82,7 +81,7 @@ export function ExpensesPage() {
             {data.expenses.map(e => (
               <tr key={e.id} className={e.voided ? "opacity-50" : ""}>
                 <Td className="whitespace-nowrap">{e.expenseDate}</Td><Td>{e.branchName}</Td><Td>{label(e.category)}</Td>
-                <Td>{e.notes ?? "—"}{e.reference && <div className="text-xs text-ink-soft">Ref: {e.reference}</div>}{e.voided && <div className="text-xs text-danger">Voided: {e.voidReason}</div>}</Td>
+                <Td>{e.notes ?? "—"}{e.reference && <div className="text-xs text-ink-soft">Ref: {e.reference}</div>}{e.voided && <div className="text-xs text-danger">Voided</div>}</Td>
                 <Td className={`font-semibold ${e.voided ? "line-through" : ""}`}>{formatGHS(e.amount)}</Td>
                 <Td className="whitespace-nowrap text-right">{!e.voided && <><button className={btnGhost} onClick={() => setEditing(e)}>Edit</button>{" "}<button className={btnGhost} onClick={() => setVoiding(e)}>Void</button></>}</Td>
               </tr>))}
@@ -91,8 +90,8 @@ export function ExpensesPage() {
         <Pager meta={data} onPage={setPage} />
       </>)}
       {editing && <ExpenseModal expense={editing === "new" ? null : editing} branches={branches.data?.branches ?? []} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-      {voiding && <ReasonDialog title="Void this expense?" confirmLabel="Void expense" onCancel={() => setVoiding(null)}
-        onConfirm={async r => { try { await api.post(`/expenses/${voiding.id}/void`, { reason: r }); toast("Expense voided"); setVoiding(null); reload(); } catch (e) { toast(errorMessage(e), "error"); } }} />}
+      {voiding && <ConfirmDialog title="Void this expense?" message="This expense will be excluded from totals." confirmLabel="Void expense" danger busy={false}
+        onCancel={() => setVoiding(null)} onConfirm={async () => { try { await api.post(`/expenses/${voiding.id}/void`, {}); toast("Expense voided"); setVoiding(null); reload(); } catch (e) { toast(errorMessage(e), "error"); } }} />}
     </div>
   );
 }

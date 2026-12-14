@@ -37,10 +37,10 @@ const positive = z.string().trim().regex(/^[1-9]\d*$/, "Enter a whole number abo
 
 export const addStockSchema = z.object({
   branchId: z.string().min(1, "Choose a branch."), productId: z.string().min(1, "Choose a product."),
-  quantity: positive, reason: z.string().trim().max(255),
+  quantity: positive,
 });
 export const adjustSchema = z.object({
-  newQuantity: whole("Enter the counted quantity."), reason: z.string().trim().min(3, "A reason is required.").max(255),
+  newQuantity: whole("Enter the counted quantity."),
 });
 export const supplierSchema = z.object({
   name: z.string().trim().min(2, "Enter the supplier name.").max(150),
@@ -79,7 +79,6 @@ export type DiscountForm = z.infer<typeof discountSchema>;
 
 export const transferSchema = z.object({
   fromBranchId: z.string().min(1, "Choose the sending branch."), toBranchId: z.string().min(1, "Choose the receiving branch."),
-  reason: z.string().trim().min(3, "Give a reason.").max(255),
   items: z.array(z.object({ productId: z.string().min(1, "Choose a product."), quantity: positive })).min(1, "Add at least one product."),
 }).superRefine((v, ctx) => { if (v.fromBranchId && v.fromBranchId === v.toBranchId) ctx.addIssue({ code: "custom", path: ["toBranchId"], message: "A branch cannot transfer stock to itself." }); });
 export type TransferForm = z.infer<typeof transferSchema>;

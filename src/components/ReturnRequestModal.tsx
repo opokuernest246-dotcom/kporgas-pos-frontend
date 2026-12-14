@@ -10,13 +10,12 @@ export function ReturnRequestModal({ sale, onClose, onDone }: { sale: Sale; onCl
   const toast = useToast();
   const [qty, setQty] = useState<Record<number, string>>({});
   const [cond, setCond] = useState<Record<number, string>>({});
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const lines = sale.items.map(i => ({ saleItemId: i.id, quantity: Number(qty[i.id] ?? 0), condition: cond[i.id] ?? "SELLABLE", max: i.quantity })).filter(l => l.quantity > 0);
-  const valid = lines.length > 0 && lines.every(l => Number.isInteger(l.quantity) && l.quantity <= l.max) && reason.trim().length >= 3;
+  const valid = lines.length > 0 && lines.every(l => Number.isInteger(l.quantity) && l.quantity <= l.max);
   const submit = async () => {
     setBusy(true);
-    try { await api.post("/returns", { saleId: sale.id, reason: reason.trim(), items: lines.map(({ max: _m, ...l }) => l) }); toast("Return requested. The Manager will review it."); onDone(); }
+    try { await api.post("/returns", { saleId: sale.id, items: lines.map(({ max: _m, ...l }) => l) }); toast("Return requested. The Manager will review it."); onDone(); }
     catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
@@ -32,7 +31,6 @@ export function ReturnRequestModal({ sale, onClose, onDone }: { sale: Sale; onCl
               <option value="SELLABLE">Good, can be resold</option><option value="DAMAGED">Damaged</option></select>
           </div>
         </li>))}</ul>
-      <label className="mt-3 block text-sm font-medium">Reason<input className={inputCls} value={reason} onChange={e => setReason(e.target.value)} /></label>
       <div className="mt-5 flex justify-end gap-2"><button className={btnGhost} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!valid || busy} onClick={submit}>{busy ? "Sending…" : "Request return"}</button></div>
     </Modal>
   );

@@ -15,13 +15,13 @@ function NewTransfer({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const branches = useApi<{ branches: Branch[] }>("/branches");
   const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
   const { register, control, handleSubmit, formState: { errors, isSubmitting } } = useForm<TransferForm>({
-    resolver: zodResolver(transferSchema), defaultValues: { fromBranchId: "", toBranchId: "", reason: "", items: [{ productId: "", quantity: "" }] },
+    resolver: zodResolver(transferSchema), defaultValues: { fromBranchId: "", toBranchId: "", items: [{ productId: "", quantity: "" }] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   const active = branches.data?.branches.filter(b => b.isActive) ?? [];
   const submit = async (v: TransferForm) => {
     try {
-      await api.post("/transfers", { fromBranchId: Number(v.fromBranchId), toBranchId: Number(v.toBranchId), reason: v.reason, items: v.items.map(i => ({ productId: Number(i.productId), quantity: Number(i.quantity) })) });
+      await api.post("/transfers", { fromBranchId: Number(v.fromBranchId), toBranchId: Number(v.toBranchId), items: v.items.map(i => ({ productId: Number(i.productId), quantity: Number(i.quantity) })) });
       toast("Transfer requested. No stock moves until you approve and dispatch it."); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
   };
@@ -30,7 +30,6 @@ function NewTransfer({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       <form onSubmit={handleSubmit(submit)} noValidate>
         <Field label="From (sending branch)" error={errors.fromBranchId?.message}><select className={inputCls} {...register("fromBranchId")}><option value="">Choose…</option>{active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
         <Field label="To (receiving branch)" error={errors.toBranchId?.message}><select className={inputCls} {...register("toBranchId")}><option value="">Choose…</option>{active.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
-        <Field label="Reason" error={errors.reason?.message}><input className={inputCls} {...register("reason")} /></Field>
         <fieldset className="mt-4"><legend className="text-sm font-medium">Products</legend>
           {fields.map((f, idx) => (
             <div key={f.id} className="mt-2 border border-rule p-2">
