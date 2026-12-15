@@ -58,7 +58,7 @@ function Adjust({ item, onClose, onSaved }: { item: StockItem; onClose: () => vo
   };
   return (
     <Modal title={`Adjust ${item.productName}`} onClose={onClose}>
-      <p className="mb-3 text-sm text-ink-soft">{item.branchName}: {item.quantity} on hand now. Enter the quantity you counted.</p>
+      <p className="mb-3 text-sm text-ink-soft">{item.branchName}: {item.quantity} Quantity. Enter the quantity you counted.</p>
       <form onSubmit={handleSubmit(submit)} noValidate>
         <Field label="Counted quantity" error={errors.newQuantity?.message}><input inputMode="numeric" className={inputCls} {...register("newQuantity")} /></Field>
         <div className="mt-5 flex justify-end gap-2">
@@ -164,7 +164,7 @@ export function InventoryPage() {
         {list.error && <p role="alert" className="mt-4 text-danger">{list.error}</p>}
         {list.loading && !list.data ? <p className="mt-4 text-sm" role="status">Loading…</p> : list.data && (<>
           <TableWrap>
-            <thead><tr><Th>Product</Th><Th>Branch</Th><Th>On hand</Th><Th>Reserved</Th><Th>Damaged</Th><Th>Value</Th><Th>Level</Th><Th /></tr></thead>
+            <thead><tr><Th>Product</Th><Th>Branch</Th><Th>Quantity</Th><Th>Reserved</Th><Th>Damaged</Th><Th>Value</Th><Th>Level</Th><Th /></tr></thead>
             <tbody>
               {list.data.items.length === 0 && <tr><Td className="text-ink-soft">No stock records match. Use “Add stock” to give a branch its first stock.</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
               {list.data.items.map(i => (

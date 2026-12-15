@@ -1,73 +1,130 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
 import { ConfirmDialog, Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { Field, PageHeader, Pager, TableWrap, Td, Th, btnGhost, btnPrimary, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api, errorMessage } from "../../services/api";
-import type { Branch, Paged, Product, Purchase, Supplier } from "../../types";
+import type { Branch, Category, Paged, Product, Purchase, Supplier } from "../../types";
 import { formatGHS } from "../../utils/format";
-import { purchaseSchema, type PurchaseForm } from "../../validations/management";
 
 const STATUS: Record<Purchase["status"], string> = { ORDERED: "Awaiting goods", PARTIALLY_RECEIVED: "Partly received", RECEIVED: "Received", CANCELLED: "Cancelled" };
+
+function QuickProductModal({ categories, onClose, onSaved }: { categories: Category[]; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [costPrice, setCostPrice] = useState("");
+  const [sellingPrice, setSellingPrice] = useState("");
+  const [minStockLevel, setMinStockLevel] = useState("0");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (name.trim().length < 2) return toast("Enter a product name.", "error");
+    if (!categoryId) return toast("Choose a category.", "error");
+    if (!/^\d+(\.\d{1,2})?$/.test(costPrice) || Number(costPrice) < 0) return toast("Enter a valid cost price.", "error");
+    if (!/^\d+(\.\d{1,2})?$/.test(sellingPrice) || Number(sellingPrice) <= 0) return toast("Enter a valid selling price.", "error");
+    setBusy(true);
+    try {
+      await api.post("/products", { name: name.trim(), categoryId: Number(categoryId), costPrice, sellingPrice,
+        minStockLevel: Number(minStockLevel), isActive: true });
+      toast("New product registered.");
+      onSaved();
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="Register a new product" onClose={onClose}>
+      <label className="block text-sm">Product name<input className={inputCls} value={name} onChange={e => setName(e.target.value)} /></label>
+      <label className="mt-3 block text-sm">Category<select className={inputCls} value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">Choose category</option>{categories.filter(c => c.isActive).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="text-sm">Cost price (GH₵)<input inputMode="decimal" className={inputCls} value={costPrice} onChange={e => setCostPrice(e.target.value)} /></label>
+        <label className="text-sm">Selling price (GH₵)<input inputMode="decimal" className={inputCls} value={sellingPrice} onChange={e => setSellingPrice(e.target.value)} /></label>
+      </div>
+      <label className="mt-3 block text-sm">Low-stock alert at<input inputMode="numeric" className={inputCls} value={minStockLevel} onChange={e => setMinStockLevel(e.target.value)} /></label>
+      <div className="mt-5 flex justify-end gap-2"><button className={btnGhost} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Register product"}</button></div>
+    </Modal>
+  );
+}
 
 function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const suppliers = useApi<{ suppliers: Supplier[] }>("/suppliers", { status: "active", pageSize: 100 });
   const branches = useApi<{ branches: Branch[] }>("/branches");
+  const categories = useApi<{ categories: Category[] }>("/categories");
   const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
-  const { register, control, handleSubmit, formState: { errors, isSubmitting } } = useForm<PurchaseForm>({
-    resolver: zodResolver(purchaseSchema),
-    defaultValues: { supplierId: "", branchId: "", invoiceRef: "", notes: "", purchaseDate: new Date().toISOString().slice(0, 10), items: [{ productId: "", quantity: "", unitCost: "" }] },
-  });
-  const { fields, append, remove } = useFieldArray({ control, name: "items" });
+  const [supplierId, setSupplierId] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const [invoiceRef, setInvoiceRef] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [search, setSearch] = useState("");
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [costs, setCosts] = useState<Record<number, string>>({});
+  const [quickProduct, setQuickProduct] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const submit = async (v: PurchaseForm) => {
+  const visibleProducts = products.data?.products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())) ?? [];
+  const selected = visibleProducts.length
+    ? visibleProducts.filter(p => Number(quantities[p.id] ?? 0) > 0)
+    : [];
+  const selectedItems = (products.data?.products ?? [])
+    .filter(p => Number(quantities[p.id] ?? 0) > 0)
+    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: costs[p.id] ?? p.costPrice ?? "0" }));
+
+  const addOne = (product: Product) => {
+    setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
+    setCosts(current => ({ ...current, [product.id]: current[product.id] ?? product.costPrice ?? "" }));
+  };
+
+  const submit = async () => {
+    if (!supplierId) return toast("Choose a supplier.", "error");
+    if (!branchId) return toast("Choose a receiving branch.", "error");
+    if (selectedItems.length === 0) return toast("Add at least one product quantity.", "error");
+    if (selectedItems.some(i => !Number.isInteger(i.quantity) || i.quantity < 1 || !/^\d+(\.\d{1,2})?$/.test(i.unitCost) || Number(i.unitCost) <= 0)) {
+      return toast("Enter a quantity and valid unit cost for each selected product.", "error");
+    }
+    setBusy(true);
     try {
-      await api.post("/purchases", {
-        supplierId: Number(v.supplierId), branchId: Number(v.branchId), invoiceRef: v.invoiceRef, purchaseDate: v.purchaseDate, notes: v.notes,
-        items: v.items.map(i => ({ productId: Number(i.productId), quantity: Number(i.quantity), unitCost: i.unitCost })),
+      const response = await api.post<{ purchase: Purchase }>("/purchases", {
+        supplierId: Number(supplierId), branchId: Number(branchId), invoiceRef: invoiceRef || undefined,
+        purchaseDate, notes: undefined, items: selectedItems,
       });
-      toast("Purchase recorded. Stock updates when you confirm goods received."); onSaved();
+      await api.post(`/purchases/${response.data.purchase.id}/receive`, {
+        items: response.data.purchase.items.map(i => ({ itemId: i.id, quantity: i.quantityOrdered })),
+      });
+      toast("Purchase saved and stock added to the branch."); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
   };
   return (
-    <Modal title="Record purchase" onClose={onClose}>
-      <form onSubmit={handleSubmit(submit)} noValidate>
-        <Field label="Supplier" error={errors.supplierId?.message}>
-          <select className={inputCls} {...register("supplierId")}><option value="">Choose a supplier</option>{suppliers.data?.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        </Field>
-        <Field label="Receiving branch" error={errors.branchId?.message}>
-          <select className={inputCls} {...register("branchId")}><option value="">Choose a branch</option>{branches.data?.branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Invoice reference" error={errors.invoiceRef?.message}><input className={inputCls} {...register("invoiceRef")} /></Field>
-          <Field label="Purchase date" error={errors.purchaseDate?.message}><input type="date" className={inputCls} {...register("purchaseDate")} /></Field>
-        </div>
-        <fieldset className="mt-4"><legend className="text-sm font-medium">Products</legend>
-          {fields.map((f, idx) => (
-            <div key={f.id} className="mt-2 border border-rule p-2">
-              <select aria-label="Product" className={inputCls} {...register(`items.${idx}.productId`)}><option value="">Choose a product</option>{products.data?.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              {errors.items?.[idx]?.productId && <p className="text-sm text-danger">{errors.items[idx]?.productId?.message}</p>}
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <div><input aria-label="Quantity" placeholder="Quantity" inputMode="numeric" className={inputCls} {...register(`items.${idx}.quantity`)} />
-                  {errors.items?.[idx]?.quantity && <p className="text-sm text-danger">{errors.items[idx]?.quantity?.message}</p>}</div>
-                <div><input aria-label="Unit cost" placeholder="Unit cost (GH₵)" inputMode="decimal" className={inputCls} {...register(`items.${idx}.unitCost`)} />
-                  {errors.items?.[idx]?.unitCost && <p className="text-sm text-danger">{errors.items[idx]?.unitCost?.message}</p>}</div>
-              </div>
-              {fields.length > 1 && <button type="button" className="mt-2 text-sm underline" onClick={() => remove(idx)}>Remove line</button>}
-            </div>
-          ))}
-          {errors.items?.message && <p className="text-sm text-danger">{errors.items.message}</p>}
-          <button type="button" className={`${btnGhost} mt-2`} onClick={() => append({ productId: "", quantity: "", unitCost: "" })}>Add another product</button>
-        </fieldset>
-        <Field label="Notes" error={errors.notes?.message}><input className={inputCls} {...register("notes")} /></Field>
+    <Modal title="Add stock / purchase" onClose={onClose}>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-sm">Supplier<select className={inputCls} value={supplierId} onChange={e => setSupplierId(e.target.value)}><option value="">Choose supplier</option>{suppliers.data?.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="text-sm">Receiving branch<select className={inputCls} value={branchId} onChange={e => setBranchId(e.target.value)}><option value="">Choose branch</option>{branches.data?.branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="text-sm">Purchase date<input type="date" className={inputCls} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} /></label>
+        <label className="text-sm">Invoice reference<input className={inputCls} value={invoiceRef} onChange={e => setInvoiceRef(e.target.value)} /></label>
+      </div>
+      <div className="mt-4 flex items-center gap-2">
+        <input aria-label="Search registered products" placeholder="Search registered products" className={`${inputCls} !mt-0 flex-1`} value={search} onChange={e => setSearch(e.target.value)} />
+        <button type="button" className={btnPrimary} onClick={() => setQuickProduct(true)}>+ New product</button>
+      </div>
+      <div className="mt-3 max-h-[22rem] overflow-y-auto border border-rule">
+        {visibleProducts.map(product => (
+          <div key={product.id} className="grid grid-cols-[minmax(0,1fr)_5rem_7rem_3rem] items-center gap-2 border-t border-rule px-3 py-2 first:border-t-0">
+            <div><div className="font-medium">{product.name}</div><div className="text-xs text-ink-soft">{product.category.name}</div></div>
+            <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => setQuantities(current => ({ ...current, [product.id]: e.target.value }))} />
+            <input aria-label={`Unit cost for ${product.name}`} inputMode="decimal" placeholder="Unit cost" className={inputCls} value={costs[product.id] ?? product.costPrice ?? ""} onChange={e => setCosts(current => ({ ...current, [product.id]: e.target.value }))} />
+            <button type="button" aria-label={`Add ${product.name}`} className={btnPrimary} onClick={() => addOne(product)}>+</button>
+          </div>
+        ))}
+        {visibleProducts.length === 0 && <p className="px-3 py-4 text-sm text-ink-soft">No registered products match.</p>}
+      </div>
+      {selected.length > 0 && <p className="mt-2 text-sm text-ink-soft">{selected.length} product line{selected.length === 1 ? "" : "s"} selected</p>}
+      {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button className={btnPrimary} disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Record purchase"}</button>
+          <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save & add stock"}</button>
         </div>
-      </form>
     </Modal>
   );
 }
@@ -138,7 +195,7 @@ export function PurchasesPage() {
 
   return (
     <div>
-      <PageHeader title="Purchases" action={<button className={btnPrimary} onClick={() => setModal("new")}>Record purchase</button>} />
+      <PageHeader title="Purchases" action={<button className={btnPrimary} onClick={() => setModal("new")}>+ Add stock / purchase</button>} />
       <select aria-label="Status" className={`${inputCls} max-w-[13rem]`} value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
         <option value="">All statuses</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
