@@ -64,6 +64,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     .filter(p => Number(quantities[p.id] ?? 0) > 0)
     .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.costPrice ?? "0" }));
   const selected = (products.data?.products ?? []).filter(p => Number(quantities[p.id] ?? 0) > 0);
+  const totalAmountSpent = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
   const potentialProfit = selected.reduce((sum, product) => {
     const quantity = Number(quantities[product.id] ?? 0);
     return sum + quantity * (Number(product.sellingPrice) - Number(product.costPrice ?? 0));
@@ -129,7 +130,10 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
               </div>
             );
           })}
-          <div className="mt-2 flex justify-end border-t border-rule pt-2 text-lg font-bold">Potential profit: {formatGHS(potentialProfit.toFixed(2))}</div>
+          <div className="mt-2 flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-rule pt-2 text-lg font-bold">
+            <span>Total amount spent: {formatGHS(totalAmountSpent.toFixed(2))}</span>
+            <span>Potential profit: {formatGHS(potentialProfit.toFixed(2))}</span>
+          </div>
         </div>
       )}
       {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
