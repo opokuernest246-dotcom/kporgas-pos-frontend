@@ -44,7 +44,7 @@ export function ReportsPage() {
         <label className="text-sm">Seller<select className={inputCls} value={f.sellerId} onChange={set("sellerId")}><option value="">All</option>{sellers.data?.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
         <label className="text-sm">Category<select className={inputCls} value={f.categoryId} onChange={set("categoryId")}><option value="">All</option>{cats.data?.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="text-sm">Product<select className={inputCls} value={f.productId} onChange={set("productId")}><option value="">All</option>{prods.data?.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label className="text-sm">Payment<select className={inputCls} value={f.paymentMethod} onChange={set("paymentMethod")}><option value="">All</option>{Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="text-sm">Tender type<select className={inputCls} value={f.paymentMethod} onChange={set("paymentMethod")}><option value="">All</option>{Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data && <p className="mt-4 text-sm" role="status">Loading…</p>}
@@ -58,7 +58,7 @@ export function ReportsPage() {
             <div className="h-56"><ResponsiveContainer><LineChart data={data.byDay.map((d: R) => ({ ...d, revenue: Number(d.revenue) }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="revenue" stroke="#1F6F5C" strokeWidth={2} /></LineChart></ResponsiveContainer></div></section>
           <section aria-label="Revenue by branch" className="bg-white border border-rule p-3"><h2 className="text-sm font-semibold">Revenue by branch</h2>
             <div className="h-56"><ResponsiveContainer><BarChart data={data.byBranch.map((b: R) => ({ name: b.branchName, revenue: Number(b.revenue) }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Bar dataKey="revenue" fill="#E3A008" /></BarChart></ResponsiveContainer></div></section>
-          <section aria-label="Payment methods" className="bg-white border border-rule p-3"><h2 className="text-sm font-semibold">Payment methods</h2>
+          <section aria-label="Tender methods" className="bg-white border border-rule p-3"><h2 className="text-sm font-semibold">Tender methods</h2>
             <div className="h-56"><ResponsiveContainer><PieChart><Pie data={data.byPaymentMethod.map((m: R) => ({ name: METHOD_LABEL[m.method], value: Number(m.amount) }))} dataKey="value" nameKey="name" outerRadius={80} label>
               {data.byPaymentMethod.map((_: R, i: number) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Legend /><Tooltip /></PieChart></ResponsiveContainer></div></section>
           <section aria-label="Best selling products" className="bg-white border border-rule p-3"><h2 className="text-sm font-semibold">Best-selling products (units)</h2>

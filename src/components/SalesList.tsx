@@ -41,7 +41,7 @@ export function SaleDetail({ id, onClose }: { id: number; onClose: () => void })
           {s.payments.map(p => (
             <div key={p.id}><div className="flex justify-between text-ink-soft"><dt>{p.methodLabel ?? METHOD_LABEL[p.method]} ({p.status.toLowerCase()})</dt>
               <dd>{p.amountTendered ? `${formatGHS(p.amountTendered)} received, ${formatGHS(p.changeGiven ?? "0")} change` : formatGHS(p.amount)}</dd></div>
-              {p.failureReason && <p className="text-xs text-danger">{p.failureReason}</p>}</div>
+            </div>
           ))}
         </dl>
         <div className="mt-5 flex justify-end gap-2">
@@ -87,7 +87,7 @@ export function SalesList({ manager, pageSize = 20 }: { manager: boolean; pageSi
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data ? <p className="mt-4 text-sm" role="status">Loading…</p> : data && (<>
         <TableWrap>
-          <thead><tr><Th>Sale</Th><Th>When</Th>{manager && <Th>Branch</Th>}{manager && <Th>Seller</Th>}<Th>Items</Th><Th>Payment</Th><Th>Total</Th><Th /></tr></thead>
+          <thead><tr><Th>Sale</Th><Th>When</Th>{manager && <Th>Branch</Th>}{manager && <Th>Seller</Th>}<Th>Items</Th><Th>Tender</Th><Th>Total</Th><Th /></tr></thead>
           <tbody>
             {data.sales.length === 0 && <tr><Td className="text-ink-soft">No sales found.</Td><Td /><Td />{manager && <><Td /><Td /></>}<Td /><Td /><Td /></tr>}
             {data.sales.map(s => (

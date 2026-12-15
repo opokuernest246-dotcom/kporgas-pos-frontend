@@ -1,28 +1,16 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-// Entries for later phases are listed but disabled so the Manager sees the roadmap, not dead links.
 const nav = [
   { to: "/manager", label: "Dashboard", end: true, ready: true },
-  { to: "/manager/sales", label: "Sales", ready: true },
-  { to: "/manager/returns", label: "Returns & refunds", ready: true },
   { to: "/manager/inventory", label: "Inventory", ready: true },
-  { to: "/manager/transfers", label: "Transfers", ready: true },
-  { to: "/manager/stock-history", label: "Stock history", ready: true },
-  { to: "/manager/purchases", label: "Purchases", ready: true },
+  { to: "/manager/purchases", label: "Sales", ready: true },
   { to: "/manager/products", label: "Products", ready: true },
-  { to: "/manager/categories", label: "Categories", ready: true },
-  { to: "/manager/expenses", label: "Expenses", ready: true },
-  { to: "/manager/daily", label: "Daily closing", ready: true },
+  { to: "/manager/categories", label: "Descriptions", ready: true },
+  { to: "/manager/expenses", label: "Fishing Equipment", ready: true },
   { to: "/manager/stock-audit", label: "Stock audit", ready: true },
-  { to: "/manager/reports", label: "Reports", ready: true },
   { to: "/manager/branches", label: "Branches", ready: true },
   { to: "/manager/sellers", label: "Sellers", ready: true },
-  { to: "/manager/payments", label: "Payments", ready: true },
-  { to: "/manager/sms-logs", label: "SMS log", ready: true },
-  { to: "/manager/audit-log", label: "Audit log", ready: true },
-  { to: "/manager/profile", label: "Manager profile", ready: true },
-  { to: "/manager/discounts-tax", label: "Payment settings", ready: true },
 ];
 
 export function ManagerLayout() {

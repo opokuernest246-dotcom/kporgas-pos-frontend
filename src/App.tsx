@@ -13,9 +13,6 @@ import { PurchasesPage } from "./pages/manager/PurchasesPage";
 import { StockHistoryPage } from "./pages/manager/StockHistoryPage";
 import { DiscountsTaxPage } from "./pages/manager/DiscountsTaxPage";
 import { SalesPage } from "./pages/manager/SalesPage";
-import { MockPayPage } from "./pages/MockPayPage";
-import { PaymentsPage } from "./pages/manager/PaymentsPage";
-import { SmsLogsPage } from "./pages/manager/SmsLogsPage";
 import { DailyReportPage } from "./pages/manager/DailyReportPage";
 import { ExpensesPage } from "./pages/manager/ExpensesPage";
 import { ReportsPage } from "./pages/manager/ReportsPage";
@@ -38,7 +35,6 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Root />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/mock-pay/:reference" element={<MockPayPage />} />
       <Route element={<ProtectedRoute role="MANAGER" />}>
         <Route path="/manager" element={<ManagerLayout />}>
           <Route index element={<ManagerDashboard />} />
@@ -51,14 +47,12 @@ export default function App() {
           <Route path="purchases" element={<PurchasesPage />} />
           <Route path="sales" element={<SalesPage />} />
           <Route path="discounts-tax" element={<DiscountsTaxPage />} />
-          <Route path="payments" element={<PaymentsPage />} />
           <Route path="transfers" element={<TransfersPage />} />
           <Route path="expenses" element={<ExpensesPage />} />
           <Route path="returns" element={<ReturnsPage manager />} />
           <Route path="daily" element={<DailyReportPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="stock-audit" element={<StockAuditPage />} />
-          <Route path="sms-logs" element={<SmsLogsPage />} />
           <Route path="audit-log" element={<AuditLogsPage />} />
           <Route path="profile" element={<ManagerProfilePage />} />
         </Route>

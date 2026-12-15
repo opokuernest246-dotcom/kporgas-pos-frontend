@@ -28,13 +28,12 @@ export function ManagerProfilePage() {
   return (
     <div>
       <PageHeader title="Manager profile" />
-      <p className="mt-1 text-sm text-ink-soft">Set a phone number for low-stock SMS alerts.</p>
+      <p className="mt-1 text-sm text-ink-soft">Set your contact number.</p>
       <form className="mt-5 max-w-md" onSubmit={save}>
-        <Field label="SMS phone number">
+        <Field label="Phone number">
           <input type="tel" autoComplete="tel" className={inputCls} value={phone} maxLength={20}
             onChange={event => setPhone(event.target.value)} placeholder="+233 24 123 4567" />
         </Field>
-        <p className="mt-2 text-xs text-ink-soft">Active Managers with a saved number receive alerts when a product reaches its low-stock threshold at a branch.</p>
         <button className={`${btnPrimary} mt-5`} disabled={saving}>{saving ? "Saving…" : "Save phone number"}</button>
       </form>
     </div>

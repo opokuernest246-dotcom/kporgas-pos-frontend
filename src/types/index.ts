@@ -71,7 +71,7 @@ export interface Purchase {
 }
 
 export interface SaleItemRow { id: number; productId: number; productName: string; quantity: number; unitPrice: string; lineTotal: string }
-export interface PaymentRow { id: number; method: "CASH" | "MOBILE_MONEY" | "CARD" | "OTHER"; methodLabel: string | null; status: string; amount: string; amountTendered: string | null; changeGiven: string | null; paidAt: string | null; checkoutUrl: string | null; failureReason: string | null; payerPhone: string | null }
+export interface PaymentRow { id: number; method: "CASH" | "MOBILE_MONEY" | "CARD" | "OTHER"; methodLabel: string | null; status: string; amount: string; amountTendered: string | null; changeGiven: string | null; paidAt: string | null }
 export interface Sale {
   id: number; saleNumber: string | null; status: string; createdAt: string; completedAt: string | null; receiptNumber: string | null; customerPhone: string | null;
   subtotal: string; discountName: string | null; discountAmount: string; taxName: string | null; taxRatePercent: string | null; taxMode: string | null;
@@ -89,20 +89,11 @@ export interface SalesSummary {
 }
 export interface TaxConfig { enabled: boolean; name: string; ratePercent: string; mode: "EXCLUSIVE" | "INCLUSIVE" }
 
-export interface PaymentsConfig { mode: "mock" | "hubtel"; requirePhoneOtp: boolean; otherMethods: string[] }
 export interface ReceiptData {
   saleId: number; companyName: string; branchName: string; receiptNumber: string; saleNumber: string; issuedAt: string; sellerName: string; customerPhone: string | null;
   items: { name: string; quantity: number; unitPrice: string; lineTotal: string }[];
   subtotal: string; discountName: string | null; discountAmount: string; taxName: string | null; taxRatePercent: string | null; taxMode: string | null; taxAmount: string; total: string;
   payments: { method: string; label: string; amount: string; tendered: string | null; change: string | null }[];
-  sms: { status: string; providerStatus: string | null; recipient: string; at: string } | null;
-}
-export interface PaymentLogRow {
-  id: number; createdAt: string; status: string; method: string; methodLabel: string | null; amount: string; reference: string | null; provider: string | null;
-  failureReason: string | null; lastCheckedAt: string | null; paidAt: string | null; sale: { id: number; saleNumber: string | null; status: string }; branchName: string; sellerName: string;
-}
-export interface SmsLogRow {
-  id: number; createdAt: string; purpose: string; recipient: string; status: string; providerStatus: string | null; provider: string; error: string | null; saleId: number | null; saleNumber: string | null;
 }
 export interface AuditLogRow {
   id: string; createdAt: string; actor: string; action: string; entity: string | null; entityId: string | null; ip: string | null; metadata: unknown;
@@ -117,6 +108,10 @@ export interface Transfer {
   discrepancyNotes: string | null; items: TransferItem[];
 }
 export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean }
+export interface CapitalOperation {
+  id: number; branchId: number; branchName: string; periodStart: string; periodEnd: string;
+  oldCapital: string; cashIn: string; newLoad: string; expenses: string; newCapital: string; actualCapital: string;
+}
 export interface ReturnRow {
   id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED";
   requestedBy: string | null; decidedBy: string | null; decisionNote: string | null; requestedAt: string; decidedAt: string | null;

@@ -28,9 +28,9 @@ function ApproveModal({ r, onClose, onDone }: { r: ReturnRow; onClose: () => voi
           <select aria-label={`Condition of ${i.productName}`} className="rounded border border-rule px-2 py-1" value={cond[i.id]} onChange={e => setCond(s => ({ ...s, [i.id]: e.target.value }))}>
             <option value="SELLABLE">Good: back to stock</option><option value="DAMAGED">Damaged: quarantine</option></select></li>))}</ul>
       <label className="mt-3 block text-sm font-medium">Refund paid by
-        <select className={inputCls} value={method} onChange={e => setMethod(e.target.value)}><option value="CASH">Cash</option><option value="MOBILE_MONEY">Mobile Money</option><option value="CARD">Card</option><option value="OTHER">Other</option></select></label>
+        <select className={inputCls} value={method} onChange={e => setMethod(e.target.value)}><option value="CASH">Cash</option><option value="OTHER">Other</option></select></label>
       <label className="mt-2 block text-sm font-medium">Reference (optional)<input className={inputCls} value={ref} onChange={e => setRef(e.target.value)} /></label>
-      <p className="mt-2 text-xs text-ink-soft">The amount is calculated by the system from the original sale. You pay the customer yourself and record how; the system does not send money back through Hubtel.</p>
+      <p className="mt-2 text-xs text-ink-soft">The amount is calculated by the system from the original sale. Pay the customer manually and record the refund method.</p>
       <div className="mt-4 flex justify-end gap-2"><button className={btnGhost} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={go}>Approve refund</button></div>
     </Modal>
   );

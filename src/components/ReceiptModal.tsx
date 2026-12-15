@@ -1,37 +1,17 @@
-import { useState } from "react";
 import { Modal } from "./Modal";
 import { useToast } from "./Toast";
-import { btnGhost, btnPrimary, inputCls } from "./ui";
+import { btnGhost, btnPrimary } from "./ui";
 import { useApi } from "../hooks/useApi";
 import { api, errorMessage } from "../services/api";
 import type { ReceiptData } from "../types";
 import { formatGHS } from "../utils/format";
 
-const smsLine = (s: ReceiptData["sms"]) => {
-  if (!s) return "No SMS sent yet.";
-  if (s.status === "DELIVERED") return `Delivered to ${s.recipient}.`;
-  if (s.status === "FAILED") return `SMS failed (${s.recipient}). The sale is not affected. Try again below.`;
-  return `Handed to the SMS gateway for ${s.recipient}. Delivery is not confirmed yet.`; // SUBMITTED / QUEUED
-};
-
 export function ReceiptModal({ saleId, onClose, justSold = false }: { saleId: number; onClose: () => void; justSold?: boolean }) {
   const toast = useToast();
-  const { data, error, reload } = useApi<{ receipt: ReceiptData }>(`/sales/${saleId}/receipt`);
+  const { data, error } = useApi<{ receipt: ReceiptData }>(`/sales/${saleId}/receipt`);
   const r = data?.receipt;
-  const [phone, setPhone] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const smsPhone = phone ?? r?.customerPhone ?? "";
   const change = r?.payments.find(p => p.change && Number(p.change) > 0)?.change;
 
-  const sendSms = async () => {
-    setBusy(true);
-    try {
-      const res = await api.post<{ sms: { status: string; error: string | null } }>(`/sales/${saleId}/receipt/sms`, { phone: smsPhone.trim() || undefined });
-      toast(res.data.sms.status === "FAILED" ? `SMS failed: ${res.data.sms.error}` : "SMS handed to the gateway", res.data.sms.status === "FAILED" ? "error" : "ok");
-      reload();
-    } catch (e) { toast(errorMessage(e), "error"); }
-    setBusy(false);
-  };
   const downloadPdf = async () => {
     try {
       const res = await api.get(`/sales/${saleId}/receipt.pdf`, { responseType: "blob" });
@@ -73,12 +53,6 @@ export function ReceiptModal({ saleId, onClose, justSold = false }: { saleId: nu
         <div className="no-print mt-3 flex flex-wrap gap-2">
           <button className={btnGhost} onClick={() => window.print()}>Print</button>
           <button className={btnGhost} onClick={downloadPdf}>Download PDF</button>
-        </div>
-        <div className="no-print mt-4 border-t border-rule pt-3">
-          <label className="block text-sm font-medium">Send receipt by SMS
-            <input inputMode="tel" placeholder="024 123 4567" className={inputCls} value={smsPhone} onChange={e => setPhone(e.target.value)} /></label>
-          <p className="mt-1 text-xs text-ink-soft">{smsLine(r.sms)}</p>
-          <button className={`${btnPrimary} mt-2`} disabled={busy || !smsPhone.trim()} onClick={sendSms}>{busy ? "Sending…" : r.sms ? "Resend SMS" : "Send SMS"}</button>
         </div>
         <div className="no-print mt-4 text-right"><button className={justSold ? btnPrimary : btnGhost} autoFocus onClick={onClose}>{justSold ? "New sale" : "Close"}</button></div>
       </>)}
