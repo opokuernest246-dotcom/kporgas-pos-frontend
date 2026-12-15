@@ -137,15 +137,68 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   );
 }
 
+type PurchaseEditLine = { itemId?: number; productId: number; productName: string; quantity: string; unitCost: string };
+
 function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
   const { data, reload } = useApi<{ purchase: Purchase }>(`/purchases/${id}`);
+  const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
   const [qty, setQty] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editDate, setEditDate] = useState("");
+  const [editInvoiceRef, setEditInvoiceRef] = useState("");
+  const [editLines, setEditLines] = useState<PurchaseEditLine[]>([]);
+  const [addProductId, setAddProductId] = useState("");
   const p = data?.purchase;
   const open = p && (p.status === "ORDERED" || p.status === "PARTIALLY_RECEIVED");
+  const displayedTotal = editing
+    ? editLines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitCost), 0)
+    : Number(p?.totalCost ?? 0);
 
+  const beginEdit = () => {
+    if (!p) return;
+    setEditDate(p.purchaseDate);
+    setEditInvoiceRef(p.invoiceRef ?? "");
+    setEditLines(p.items.map(item => ({
+      itemId: item.id, productId: item.productId, productName: item.productName,
+      quantity: String(item.quantityOrdered), unitCost: item.unitCost,
+    })));
+    setEditing(true);
+  };
+  const addEditLine = () => {
+    const product = products.data?.products.find(item => item.id === Number(addProductId));
+    if (!product) return;
+    if (editLines.some(item => item.productId === product.id)) return toast("This product is already on the purchase.", "error");
+    setEditLines(current => [...current, {
+      productId: product.id, productName: product.name, quantity: "1", unitCost: product.costPrice ?? "0",
+    }]);
+    setAddProductId("");
+  };
+  const saveEdit = async () => {
+    if (!p) return;
+    if (editLines.some(line => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) < 1)) {
+      return toast("Enter a whole quantity of at least one for each product.", "error");
+    }
+    setBusy(true);
+    try {
+      await api.put(`/purchases/${id}`, {
+        invoiceRef: editInvoiceRef.trim() || null,
+        purchaseDate: editDate,
+        items: editLines.map(line => ({
+          ...(line.itemId === undefined ? {} : { itemId: line.itemId }),
+          productId: line.productId,
+          quantity: Number(line.quantity),
+        })),
+      });
+      toast("Purchase updated and receiving-branch stock adjusted.");
+      setEditing(false);
+      reload();
+      onChanged();
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusy(false);
+  };
   const receive = async () => {
     if (!p) return;
     const items = p.items.map(i => ({ itemId: i.id, quantity: Number(qty[i.id] ?? 0) }));
@@ -163,30 +216,68 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
   };
 
   return (
-    <Modal title={p ? `Purchase ${p.invoiceRef ?? `#${p.id}`}` : "Purchase"} onClose={onClose}>
+    <Modal title={p ? `${editing ? "Edit " : ""}Purchase ${p.invoiceRef ?? `#${p.id}`}` : "Purchase"} onClose={onClose}>
       {!p ? <p role="status" className="text-sm">Loading…</p> : (<>
-        <p className="text-sm">{p.purchaseDate} · {STATUS[p.status]} · <strong>{formatGHS(p.totalCost)}</strong></p>
-        <table className="mt-3 w-full text-sm">
-          <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th>{open && <th>Receive now</th>}</tr></thead>
-          <tbody>
-            {p.items.map(i => {
-              const left = i.quantityOrdered - i.quantityReceived;
-              return (
-                <tr key={i.id} className="border-t border-rule">
-                  <td className="py-1">{i.productName}</td><td>{i.quantityOrdered}</td><td>{formatGHS(i.unitCost)}</td><td className="font-semibold">{formatGHS((i.quantityOrdered * Number(i.unitCost)).toFixed(2))}</td>
-                  {open && <td>{left > 0 ? <input aria-label={`Receive ${i.productName}`} inputMode="numeric" className="w-20 rounded border border-rule px-2 py-1" placeholder={`max ${left}`}
-                    value={qty[i.id] ?? ""} onChange={e => setQty(s => ({ ...s, [i.id]: e.target.value }))} /> : "Done"}</td>}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {open && <p className="mt-2 text-xs text-ink-soft">Enter only what physically arrived. Company stock is updated when you confirm.</p>}
+        <p className="text-sm">{editing ? editDate : p.purchaseDate} · {STATUS[p.status]} · <strong>{formatGHS(displayedTotal)}</strong></p>
+        {editing ? <>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="text-sm">Purchase date<input type="date" className={inputCls} value={editDate} onChange={e => setEditDate(e.target.value)} /></label>
+            <label className="text-sm">Invoice reference<input className={inputCls} value={editInvoiceRef} onChange={e => setEditInvoiceRef(e.target.value)} /></label>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <select aria-label="Product to add to purchase" className={`${inputCls} !mt-0 flex-1`} value={addProductId} onChange={e => setAddProductId(e.target.value)}>
+              <option value="">{products.loading ? "Loading products…" : "Add a registered product"}</option>
+              {products.data?.products.filter(product => !editLines.some(line => line.productId === product.id)).map(product =>
+                <option key={product.id} value={product.id}>{product.name} · {formatGHS(product.costPrice ?? "0")}</option>)}
+            </select>
+            <button type="button" className={btnGhost} disabled={!addProductId} onClick={addEditLine}>+ Add item</button>
+          </div>
+          {products.error && <p role="alert" className="mt-2 text-sm text-danger">{products.error}</p>}
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th><th /></tr></thead>
+              <tbody>
+                {editLines.map((line, index) => (
+                  <tr key={line.itemId ?? line.productId} className="border-t border-rule">
+                    <td className="py-1">{line.productName}</td>
+                    <td><input aria-label={`Purchase quantity for ${line.productName}`} inputMode="numeric" className="w-20 rounded border border-rule px-2 py-1"
+                      value={line.quantity} onChange={e => setEditLines(current => current.map((item, i) => i === index ? { ...item, quantity: e.target.value } : item))} /></td>
+                    <td>{formatGHS(line.unitCost)}</td>
+                    <td className="font-semibold">{formatGHS((Number(line.quantity || 0) * Number(line.unitCost)).toFixed(2))}</td>
+                    <td><button type="button" className={btnGhost} onClick={() => setEditLines(current => current.filter((_, i) => i !== index))}>Remove</button></td>
+                  </tr>
+                ))}
+                {editLines.length === 0 && <tr><td colSpan={5} className="py-3 text-danger">Keep at least one product on the purchase.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-ink-soft">Changes are made here in Purchases and update this purchase’s receiving-branch stock. Reductions or removals are blocked if the stock is reserved or already distributed.</p>
+        </> : <>
+          <table className="mt-3 w-full text-sm">
+            <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th>{open && <th>Receive now</th>}</tr></thead>
+            <tbody>
+              {p.items.map(i => {
+                const left = i.quantityOrdered - i.quantityReceived;
+                return (
+                  <tr key={i.id} className="border-t border-rule">
+                    <td className="py-1">{i.productName}</td><td>{i.quantityOrdered}</td><td>{formatGHS(i.unitCost)}</td><td className="font-semibold">{formatGHS((i.quantityOrdered * Number(i.unitCost)).toFixed(2))}</td>
+                    {open && <td>{left > 0 ? <input aria-label={`Receive ${i.productName}`} inputMode="numeric" className="w-20 rounded border border-rule px-2 py-1" placeholder={`max ${left}`}
+                      value={qty[i.id] ?? ""} onChange={e => setQty(s => ({ ...s, [i.id]: e.target.value }))} /> : "Done"}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {open && <p className="mt-2 text-xs text-ink-soft">Enter only what physically arrived. Company stock is updated when you confirm.</p>}
+        </>}
         <div className="mt-5 flex flex-wrap justify-between gap-2">
-          {p.status === "ORDERED" ? <button className={btnGhost} onClick={() => setConfirmCancel(true)}>Cancel purchase</button> : <span />}
+          {!editing && p.status === "ORDERED" ? <button className={btnGhost} onClick={() => setConfirmCancel(true)}>Cancel purchase</button> : <span />}
           <span className="flex gap-2">
             <button className={btnGhost} onClick={onClose}>Close</button>
-            {open && <button className={btnPrimary} disabled={busy} onClick={receive}>{busy ? "Saving…" : "Confirm goods received"}</button>}
+            {!editing && p.status !== "CANCELLED" && <button className={btnGhost} onClick={beginEdit}>Edit purchase</button>}
+            {editing && <button className={btnGhost} disabled={busy} onClick={() => setEditing(false)}>Stop editing</button>}
+            {editing && <button className={btnPrimary} disabled={busy || editLines.length === 0} onClick={saveEdit}>{busy ? "Saving…" : "Save changes"}</button>}
+            {!editing && open && <button className={btnPrimary} disabled={busy} onClick={receive}>{busy ? "Saving…" : "Confirm goods received"}</button>}
           </span>
         </div>
         {confirmCancel && <ConfirmDialog title="Cancel this purchase?" message="No stock has been received, so nothing changes in inventory." confirmLabel="Cancel purchase" danger busy={busy} onConfirm={cancel} onCancel={() => setConfirmCancel(false)} />}
