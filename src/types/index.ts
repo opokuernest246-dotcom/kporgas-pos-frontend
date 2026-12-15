@@ -47,8 +47,9 @@ export interface StockItem {
   reservedQty?: number; damagedQty?: number; costPrice?: string; stockValue?: string; isActive?: boolean; // Manager only
 }
 export interface InventorySummary {
-  total: { units: number; damaged: number; value: string; outOfStock: number; lowStock: number };
-  branches: { branchId: number; branchName: string; units: number; damaged: number; value: string; outOfStock: number; lowStock: number }[];
+  total: { units: number; damaged: number; value: string; sellingValue: string; profit: string; outOfStock: number; lowStock: number;
+    inTransitUnits: number; inTransitValue: string; companyUnits: number; companyValue: string; companySellingValue: string; companyProfit: string };
+  branches: { branchId: number; branchName: string; units: number; damaged: number; value: string; sellingValue: string; profit: string; outOfStock: number; lowStock: number }[];
 }
 export interface Matrix {
   branches: { id: number; name: string; code: string }[];

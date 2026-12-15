@@ -115,14 +115,35 @@ export function InventoryPage() {
   const done = () => { setModal(null); list.reload(); summary.reload(); };
 
   const t = summary.data?.total;
-  const cards: [string, string][] = t ? [["Units on hand", String(t.units)], ["Stock value (at cost)", formatGHS(t.value)], ["Low stock", String(t.lowStock)], ["Out of stock", String(t.outOfStock)]] : [];
+  const selectedBranch = branchId ? summary.data?.branches.find(b => b.branchId === Number(branchId)) : undefined;
+  const cards: [string, string, string][] = t ? [
+    ["Company goods", String(t.companyUnits), "border-leaf"],
+    ["Company cost / capital", formatGHS(t.companyValue), "border-leaf"],
+    ["Company selling value", formatGHS(t.companySellingValue), "border-leaf"],
+    ["Company potential profit", formatGHS(t.companyProfit), "border-leaf"],
+  ] : [];
+  const branchCards: [string, string, string][] = selectedBranch ? [
+    ["Goods in selected branch", String(selectedBranch.units), "border-marigold"],
+    ["Branch cost / capital", formatGHS(selectedBranch.value), "border-marigold"],
+    ["Branch selling value", formatGHS(selectedBranch.sellingValue), "border-marigold"],
+    ["Branch potential profit", formatGHS(selectedBranch.profit), "border-marigold"],
+  ] : [];
 
   return (
     <div>
       <PageHeader title="Inventory" action={<button className={btnPrimary} onClick={() => setModal("add")}>Add stock</button>} />
-      <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {cards.map(([l, v]) => <div key={l} className="border-l-4 border-leaf bg-white px-4 py-3"><dt className="text-sm text-ink-soft">{l}</dt><dd className="text-2xl font-bold">{v}</dd></div>)}
-      </dl>
+      {selectedBranch && <div className="mt-4">
+        <h2 className="text-sm font-semibold text-ink-soft">{selectedBranch.branchName} totals</h2>
+        <dl className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {branchCards.map(([l, v, border]) => <div key={l} className={`border-l-4 ${border} bg-white px-4 py-3`}><dt className="text-sm text-ink-soft">{l}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
+        </dl>
+      </div>}
+      <div className="mt-4">
+        <h2 className="text-sm font-semibold text-ink-soft">Whole company totals</h2>
+        <dl className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {cards.map(([l, v, border]) => <div key={l} className={`border-l-4 ${border} bg-white px-4 py-3`}><dt className="text-sm text-ink-soft">{l}</dt><dd className="text-xl font-bold">{v}</dd></div>)}
+        </dl>
+      </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <input aria-label="Search products" placeholder="Search by product name" className={`${inputCls} !mt-0 max-w-xs`} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
         {view === "list" && <>
