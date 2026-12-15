@@ -2,7 +2,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import type { Role } from "../types";
 
-export const homeFor = (role: Role) => (role === "MANAGER" ? "/manager" : "/seller");
+export const homeFor = (role: Role) => (role === "MANAGER" ? "/manager" : "/seller/products");
 
 /** UI guard only. The backend enforces every permission independently. */
 export function ProtectedRoute({ role }: { role: Role }) {

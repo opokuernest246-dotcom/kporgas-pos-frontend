@@ -13,8 +13,6 @@ import { PurchasesPage } from "./pages/manager/PurchasesPage";
 import { StockHistoryPage } from "./pages/manager/StockHistoryPage";
 import { DiscountsTaxPage } from "./pages/manager/DiscountsTaxPage";
 import { SalesPage } from "./pages/manager/SalesPage";
-import { MySalesPage } from "./pages/seller/MySalesPage";
-import { PosPage } from "./pages/seller/PosPage";
 import { MockPayPage } from "./pages/MockPayPage";
 import { PaymentsPage } from "./pages/manager/PaymentsPage";
 import { SmsLogsPage } from "./pages/manager/SmsLogsPage";
@@ -22,14 +20,11 @@ import { DailyReportPage } from "./pages/manager/DailyReportPage";
 import { ExpensesPage } from "./pages/manager/ExpensesPage";
 import { ReportsPage } from "./pages/manager/ReportsPage";
 import { TransfersPage } from "./pages/manager/TransfersPage";
-import { IncomingTransfersPage } from "./pages/seller/IncomingTransfersPage";
 import { ReturnsPage } from "./pages/ReturnsPage";
-import { MyStockPage } from "./pages/seller/MyStockPage";
 import { ManagerDashboard } from "./pages/manager/ManagerDashboard";
 import { AuditLogsPage } from "./pages/manager/AuditLogsPage";
 import { ManagerProfilePage } from "./pages/manager/ManagerProfilePage";
 import { StockAuditPage } from "./pages/manager/StockAuditPage";
-import { SellerDashboard } from "./pages/seller/SellerDashboard";
 import { ProtectedRoute, homeFor } from "./routes/ProtectedRoute";
 
 function Root() {
@@ -70,13 +65,9 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute role="SELLER" />}>
         <Route path="/seller" element={<SellerLayout />}>
-          <Route index element={<SellerDashboard />} />
+          <Route index element={<Navigate to="/seller/products" replace />} />
           <Route path="products" element={<ProductSearchPage />} />
-          <Route path="stock" element={<MyStockPage />} />
-          <Route path="pos" element={<PosPage />} />
-          <Route path="transfers" element={<IncomingTransfersPage />} />
-          <Route path="returns" element={<ReturnsPage manager={false} />} />
-          <Route path="sales" element={<MySalesPage />} />
+          <Route path="*" element={<Navigate to="/seller/products" replace />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
