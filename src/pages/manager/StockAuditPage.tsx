@@ -10,7 +10,7 @@ import { formatGHS } from "../../utils/format";
 
 type AuditRow = {
   branchId: number; branchName: string; productId: number; productName: string; categoryName: string;
-  opening: number; supplierReceived: number; fromOtherBranches: number; otherAdditions: number; sellableReturns: number;
+  opening: number; purchaseReceived: number; fromOtherBranches: number; otherAdditions: number; sellableReturns: number;
   sold: number; transferredOut: number; otherDeductions: number; closing: number; leftNow: number;
   reservedQty: number; damagedQty: number; matchesLive: boolean | null; unitsInTransit: number;
   costPrice: string; valueAtCost: string;
@@ -113,7 +113,7 @@ export function StockAuditPage() {
                     {mismatch && <div className="mt-1 text-xs font-medium">Does not match live stock, investigate</div>}</Td>
                   {data.branches.map(branch => {
                     const row = productRows.find(item => item.branchId === branch.id);
-                    const received = row ? row.supplierReceived + row.fromOtherBranches + row.sellableReturns : 0;
+                    const received = row ? row.purchaseReceived + row.fromOtherBranches + row.sellableReturns : 0;
                     return [
                       <Td key={`${branch.id}-received`}>{received}</Td>,
                       <Td key={`${branch.id}-sold`}>{row?.sold ?? 0}</Td>,
@@ -143,7 +143,6 @@ export function StockAuditPage() {
                 {rows.map(row => <tr key={row.productId} className={row.matchesLive === false ? "bg-danger/10 text-danger" : ""}>
                   <Td>{row.productName}<div className="text-xs text-ink-soft">{row.categoryName}</div>
                     {row.matchesLive === false && <div className="mt-1 text-xs font-medium">Does not match live stock, investigate</div>}</Td>
-                  <Td>{row.opening}</Td><Td>{row.supplierReceived + row.fromOtherBranches + row.sellableReturns}</Td><Td>{row.sold}</Td>
                   <Td>{row.transferredOut}</Td><Td>{`+${row.otherAdditions} / -${row.otherDeductions}`}</Td><Td className="font-semibold">{row.leftNow}</Td>
                   <Td>{row.unitsInTransit}</Td><Td>{formatGHS(row.valueAtCost)}</Td>
                 </tr>)}

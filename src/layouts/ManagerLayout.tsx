@@ -10,7 +10,6 @@ const nav = [
   { to: "/manager/transfers", label: "Transfers", ready: true },
   { to: "/manager/stock-history", label: "Stock history", ready: true },
   { to: "/manager/purchases", label: "Purchases", ready: true },
-  { to: "/manager/suppliers", label: "Suppliers", ready: true },
   { to: "/manager/products", label: "Products", ready: true },
   { to: "/manager/categories", label: "Categories", ready: true },
   { to: "/manager/expenses", label: "Expenses", ready: true },

@@ -48,11 +48,11 @@ export function DailyReportPage() {
 
         <h2 className="mt-6 text-lg font-semibold">Stock</h2>
         <p className="text-xs text-ink-soft">Closing = Opening + Received + Other additions + Sellable returns − Sold − Transferred out − Other deductions</p>
-        <TableWrap><thead><tr><Th>Product</Th><Th>Opening</Th><Th>From supplier</Th><Th>From branches</Th><Th>Other +</Th><Th>Returns</Th><Th>Sold</Th><Th>Sent out</Th><Th>Other −</Th><Th>Closing</Th></tr></thead>
+        <TableWrap><thead><tr><Th>Product</Th><Th>Opening</Th><Th>Purchase received</Th><Th>From branches</Th><Th>Other +</Th><Th>Returns</Th><Th>Sold</Th><Th>Sent out</Th><Th>Other −</Th><Th>Closing</Th></tr></thead>
           <tbody>
             {r.stock.rows.length === 0 && <tr><Td className="text-ink-soft">No stock activity.</Td>{Array.from({ length: 9 }).map((_, i) => <Td key={i} />)}</tr>}
-            {r.stock.rows.map((x: R) => <tr key={x.productId}><Td>{x.name}</Td><Td>{x.opening}</Td><Td>{x.supplierReceived}</Td><Td>{x.fromOtherBranches}</Td><Td>{x.otherAdditions}</Td><Td>{x.sellableReturns}</Td><Td>{x.sold}</Td><Td>{x.transferredOut}</Td><Td>{x.otherDeductions}</Td><Td className="font-bold">{x.closing}</Td></tr>)}
-            {r.stock.rows.length > 0 && <tr className="bg-paper font-semibold"><Td>Total</Td><Td>{th.opening}</Td><Td>{th.supplierReceived}</Td><Td>{th.fromOtherBranches}</Td><Td>{th.otherAdditions}</Td><Td>{th.sellableReturns}</Td><Td>{th.sold}</Td><Td>{th.transferredOut}</Td><Td>{th.otherDeductions}</Td><Td>{th.closing}</Td></tr>}
+            {r.stock.rows.map((x: R) => <tr key={x.productId}><Td>{x.name}</Td><Td>{x.opening}</Td><Td>{x.purchaseReceived}</Td><Td>{x.fromOtherBranches}</Td><Td>{x.otherAdditions}</Td><Td>{x.sellableReturns}</Td><Td>{x.sold}</Td><Td>{x.transferredOut}</Td><Td>{x.otherDeductions}</Td><Td className="font-bold">{x.closing}</Td></tr>)}
+            {r.stock.rows.length > 0 && <tr className="bg-paper font-semibold"><Td>Total</Td><Td>{th.opening}</Td><Td>{th.purchaseReceived}</Td><Td>{th.fromOtherBranches}</Td><Td>{th.otherAdditions}</Td><Td>{th.sellableReturns}</Td><Td>{th.sold}</Td><Td>{th.transferredOut}</Td><Td>{th.otherDeductions}</Td><Td>{th.closing}</Td></tr>}
           </tbody></TableWrap>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">

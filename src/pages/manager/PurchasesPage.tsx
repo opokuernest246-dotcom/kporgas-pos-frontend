@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { ConfirmDialog, Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
-import { Field, PageHeader, Pager, TableWrap, Td, Th, btnGhost, btnPrimary, inputCls } from "../../components/ui";
+import { PageHeader, Pager, btnGhost, btnPrimary, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api, errorMessage } from "../../services/api";
-import type { Branch, Category, Paged, Product, Purchase, Supplier } from "../../types";
+import type { Category, Paged, Product, Purchase, StockItem } from "../../types";
 import { formatGHS } from "../../utils/format";
 
 const STATUS: Record<Purchase["status"], string> = { ORDERED: "Awaiting goods", PARTIALLY_RECEIVED: "Partly received", RECEIVED: "Received", CANCELLED: "Cancelled" };
@@ -47,59 +47,50 @@ function QuickProductModal({ categories, onClose, onSaved }: { categories: Categ
 
 function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const suppliers = useApi<{ suppliers: Supplier[] }>("/suppliers", { status: "active", pageSize: 100 });
-  const branches = useApi<{ branches: Branch[] }>("/branches");
   const categories = useApi<{ categories: Category[] }>("/categories");
   const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
-  const [supplierId, setSupplierId] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const companyStock = useApi<{ items: StockItem[] } & Paged>("/inventory", { status: "all", pageSize: 100 });
   const [invoiceRef, setInvoiceRef] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
   const [search, setSearch] = useState("");
   const [quantities, setQuantities] = useState<Record<number, string>>({});
-  const [costs, setCosts] = useState<Record<number, string>>({});
   const [quickProduct, setQuickProduct] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const visibleProducts = products.data?.products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())) ?? [];
-  const selected = visibleProducts.length
-    ? visibleProducts.filter(p => Number(quantities[p.id] ?? 0) > 0)
-    : [];
+  const oldByProduct = new Map<number, number>();
+  companyStock.data?.items.forEach(item => {
+    oldByProduct.set(item.productId, (oldByProduct.get(item.productId) ?? 0) + item.quantity);
+  });
   const selectedItems = (products.data?.products ?? [])
     .filter(p => Number(quantities[p.id] ?? 0) > 0)
-    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: costs[p.id] ?? p.costPrice ?? "0" }));
+    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.costPrice ?? "0" }));
+  const selected = (products.data?.products ?? []).filter(p => Number(quantities[p.id] ?? 0) > 0);
+  const purchaseTotal = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
 
   const addOne = (product: Product) => {
     setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
-    setCosts(current => ({ ...current, [product.id]: current[product.id] ?? product.costPrice ?? "" }));
   };
 
   const submit = async () => {
-    if (!supplierId) return toast("Choose a supplier.", "error");
-    if (!branchId) return toast("Choose a receiving branch.", "error");
     if (selectedItems.length === 0) return toast("Add at least one product quantity.", "error");
-    if (selectedItems.some(i => !Number.isInteger(i.quantity) || i.quantity < 1 || !/^\d+(\.\d{1,2})?$/.test(i.unitCost) || Number(i.unitCost) <= 0)) {
-      return toast("Enter a quantity and valid unit cost for each selected product.", "error");
+    if (selectedItems.some(i => !Number.isInteger(i.quantity) || i.quantity < 1 || Number(i.unitCost) < 0)) {
+      return toast("Enter a valid quantity for each selected product.", "error");
     }
     setBusy(true);
     try {
       const response = await api.post<{ purchase: Purchase }>("/purchases", {
-        supplierId: Number(supplierId), branchId: Number(branchId), invoiceRef: invoiceRef || undefined,
-        purchaseDate, notes: undefined, items: selectedItems,
+        invoiceRef: invoiceRef || undefined, purchaseDate, items: selectedItems,
       });
       await api.post(`/purchases/${response.data.purchase.id}/receive`, {
         items: response.data.purchase.items.map(i => ({ itemId: i.id, quantity: i.quantityOrdered })),
       });
-      toast("Purchase saved and stock added to the branch."); onSaved();
+      toast("Purchase saved and stock added to the company."); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
   return (
     <Modal title="Add stock / purchase" onClose={onClose}>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm">Supplier<select className={inputCls} value={supplierId} onChange={e => setSupplierId(e.target.value)}><option value="">Choose supplier</option>{suppliers.data?.suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="text-sm">Receiving branch<select className={inputCls} value={branchId} onChange={e => setBranchId(e.target.value)}><option value="">Choose branch</option>{branches.data?.branches.filter(b => b.isActive).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <label className="text-sm">Purchase date<input type="date" className={inputCls} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} /></label>
         <label className="text-sm">Invoice reference<input className={inputCls} value={invoiceRef} onChange={e => setInvoiceRef(e.target.value)} /></label>
@@ -113,13 +104,30 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           <div key={product.id} className="grid grid-cols-[minmax(0,1fr)_5rem_7rem_3rem] items-center gap-2 border-t border-rule px-3 py-2 first:border-t-0">
             <div><div className="font-medium">{product.name}</div><div className="text-xs text-ink-soft">{product.category.name}</div></div>
             <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => setQuantities(current => ({ ...current, [product.id]: e.target.value }))} />
-            <input aria-label={`Unit cost for ${product.name}`} inputMode="decimal" placeholder="Unit cost" className={inputCls} value={costs[product.id] ?? product.costPrice ?? ""} onChange={e => setCosts(current => ({ ...current, [product.id]: e.target.value }))} />
+            <div className="text-right"><div className="text-xs text-ink-soft">Fixed cost</div><div className="font-semibold">{formatGHS(product.costPrice ?? "0")}</div></div>
             <button type="button" aria-label={`Add ${product.name}`} className={btnPrimary} onClick={() => addOne(product)}>+</button>
           </div>
         ))}
         {visibleProducts.length === 0 && <p className="px-3 py-4 text-sm text-ink-soft">No registered products match.</p>}
       </div>
-      {selected.length > 0 && <p className="mt-2 text-sm text-ink-soft">{selected.length} product line{selected.length === 1 ? "" : "s"} selected</p>}
+      {selected.length > 0 && (
+        <div className="mt-3 rounded border border-rule bg-paper p-3">
+          <div className="mb-2 font-semibold">Stock summary</div>
+          {selected.map(product => {
+            const added = Number(quantities[product.id] ?? 0);
+            const old = oldByProduct.get(product.id) ?? 0;
+            const cost = Number(product.costPrice ?? 0);
+            return (
+              <div key={product.id} className="flex items-center justify-between gap-3 border-t border-rule py-2 text-sm first:border-t-0">
+                <span className="font-medium">{product.name}</span>
+                <span className="text-ink-soft">{old} + {added} = <strong className="text-ink">{old + added}</strong></span>
+                <span className="whitespace-nowrap">{added} × {formatGHS(product.costPrice ?? "0")} = <strong>{formatGHS((added * cost).toFixed(2))}</strong></span>
+              </div>
+            );
+          })}
+          <div className="mt-2 flex justify-end border-t border-rule pt-2 text-lg font-bold">Total: {formatGHS(purchaseTotal.toFixed(2))}</div>
+        </div>
+      )}
       {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
@@ -143,7 +151,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
     const items = p.items.map(i => ({ itemId: i.id, quantity: Number(qty[i.id] ?? 0) }));
     if (items.some(i => !Number.isInteger(i.quantity) || i.quantity < 0)) return toast("Enter whole numbers only.", "error");
     setBusy(true);
-    try { await api.post(`/purchases/${id}/receive`, { items }); toast("Goods received. Branch stock updated."); setQty({}); reload(); onChanged(); }
+    try { await api.post(`/purchases/${id}/receive`, { items }); toast("Goods received. Company stock updated."); setQty({}); reload(); onChanged(); }
     catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
@@ -157,15 +165,15 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
   return (
     <Modal title={p ? `Purchase ${p.invoiceRef ?? `#${p.id}`}` : "Purchase"} onClose={onClose}>
       {!p ? <p role="status" className="text-sm">Loading…</p> : (<>
-        <p className="text-sm">{p.supplier.name} → {p.branch.name}<br /><span className="text-ink-soft">{p.purchaseDate} · {STATUS[p.status]} · {formatGHS(p.totalCost)}</span></p>
+        <p className="text-sm">{p.purchaseDate} · {STATUS[p.status]} · <strong>{formatGHS(p.totalCost)}</strong></p>
         <table className="mt-3 w-full text-sm">
-          <thead><tr className="text-left"><th className="py-1">Product</th><th>Ordered</th><th>Received</th>{open && <th>Receive now</th>}</tr></thead>
+          <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th>{open && <th>Receive now</th>}</tr></thead>
           <tbody>
             {p.items.map(i => {
               const left = i.quantityOrdered - i.quantityReceived;
               return (
                 <tr key={i.id} className="border-t border-rule">
-                  <td className="py-1">{i.productName}</td><td>{i.quantityOrdered}</td><td>{i.quantityReceived}</td>
+                  <td className="py-1">{i.productName}</td><td>{i.quantityOrdered}</td><td>{formatGHS(i.unitCost)}</td><td className="font-semibold">{formatGHS((i.quantityOrdered * Number(i.unitCost)).toFixed(2))}</td>
                   {open && <td>{left > 0 ? <input aria-label={`Receive ${i.productName}`} inputMode="numeric" className="w-20 rounded border border-rule px-2 py-1" placeholder={`max ${left}`}
                     value={qty[i.id] ?? ""} onChange={e => setQty(s => ({ ...s, [i.id]: e.target.value }))} /> : "Done"}</td>}
                 </tr>
@@ -173,7 +181,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             })}
           </tbody>
         </table>
-        {open && <p className="mt-2 text-xs text-ink-soft">Enter only what physically arrived. Stock is added to {p.branch.name} when you confirm.</p>}
+        {open && <p className="mt-2 text-xs text-ink-soft">Enter only what physically arrived. Company stock is updated when you confirm.</p>}
         <div className="mt-5 flex flex-wrap justify-between gap-2">
           {p.status === "ORDERED" ? <button className={btnGhost} onClick={() => setConfirmCancel(true)}>Cancel purchase</button> : <span />}
           <span className="flex gap-2">
@@ -201,19 +209,25 @@ export function PurchasesPage() {
       </select>
       {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
       {loading && !data ? <p className="mt-4 text-sm" role="status">Loading…</p> : data && (<>
-        <TableWrap>
-          <thead><tr><Th>Date</Th><Th>Supplier</Th><Th>Branch</Th><Th>Invoice</Th><Th>Total</Th><Th>Status</Th><Th /></tr></thead>
-          <tbody>
-            {data.purchases.length === 0 && <tr><Td className="text-ink-soft">No purchases yet.</Td><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
-            {data.purchases.map(p => (
-              <tr key={p.id}>
-                <Td>{p.purchaseDate}</Td><Td>{p.supplier.name}</Td><Td>{p.branch.name}</Td><Td>{p.invoiceRef ?? "—"}</Td>
-                <Td>{formatGHS(p.totalCost)}</Td><Td>{STATUS[p.status]}</Td>
-                <Td className="text-right"><button className={btnGhost} onClick={() => setModal(p.id)}>{p.status === "ORDERED" || p.status === "PARTIALLY_RECEIVED" ? "Receive" : "View"}</button></Td>
-              </tr>
-            ))}
-          </tbody>
-        </TableWrap>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {data.purchases.map(p => (
+            <button key={p.id} type="button" onClick={() => setModal(p.id)}
+              className="rounded border border-rule bg-white p-4 text-left shadow-sm transition hover:border-leaf hover:shadow">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-lg font-semibold">{p.invoiceRef ?? `Purchase #${p.id}`}</div>
+                  <div className="mt-1 text-sm text-ink-soft">{p.purchaseDate} · {p.items.length} item line{p.items.length === 1 ? "" : "s"}</div>
+                </div>
+                <span className="text-right"><span className="block text-lg font-bold">{formatGHS(p.totalCost)}</span><span className="text-xs text-ink-soft">{STATUS[p.status]}</span></span>
+              </div>
+              <div className="mt-3 border-t border-rule pt-3 text-sm">
+                {p.items.slice(0, 3).map(i => <span key={i.id} className="mr-3 inline-block">{i.productName} ×{i.quantityOrdered}</span>)}
+                {p.items.length > 3 && <span className="text-ink-soft">+{p.items.length - 3} more</span>}
+              </div>
+            </button>
+          ))}
+          {data.purchases.length === 0 && <div className="rounded border border-rule bg-white px-4 py-6 text-sm text-ink-soft">No purchases yet.</div>}
+        </div>
         <Pager meta={data} onPage={setPage} />
       </>)}
       {modal === "new" && <NewPurchase onClose={() => setModal(null)} onSaved={() => { setModal(null); reload(); }} />}

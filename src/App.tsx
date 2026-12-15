@@ -11,7 +11,6 @@ import { ProductSearchPage } from "./pages/seller/ProductSearchPage";
 import { InventoryPage } from "./pages/manager/InventoryPage";
 import { PurchasesPage } from "./pages/manager/PurchasesPage";
 import { StockHistoryPage } from "./pages/manager/StockHistoryPage";
-import { SuppliersPage } from "./pages/manager/SuppliersPage";
 import { DiscountsTaxPage } from "./pages/manager/DiscountsTaxPage";
 import { SalesPage } from "./pages/manager/SalesPage";
 import { MySalesPage } from "./pages/seller/MySalesPage";
@@ -54,7 +53,6 @@ export default function App() {
           <Route path="products" element={<ProductsPage />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="stock-history" element={<StockHistoryPage />} />
-          <Route path="suppliers" element={<SuppliersPage />} />
           <Route path="purchases" element={<PurchasesPage />} />
           <Route path="sales" element={<SalesPage />} />
           <Route path="discounts-tax" element={<DiscountsTaxPage />} />

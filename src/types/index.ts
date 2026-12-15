@@ -59,11 +59,10 @@ export interface Movement {
   id: string; createdAt: string; type: string; quantityChange: number; balanceAfter: number;
   branchId: number; branchName: string; productId: number; productName: string; createdBy: string | null;
 }
-export interface Supplier { id: number; name: string; phone: string | null; email: string | null; address: string | null; isActive: boolean }
 export interface PurchaseItem { id: number; productId: number; productName: string; quantityOrdered: number; quantityReceived: number; unitCost: string }
 export interface Purchase {
   id: number; status: "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED"; invoiceRef: string | null; notes: string | null;
-  purchaseDate: string; totalCost: string; supplier: { id: number; name: string }; branch: { id: number; name: string }; items: PurchaseItem[];
+  purchaseDate: string; totalCost: string; branch: { id: number; name: string }; items: PurchaseItem[];
 }
 
 export interface SaleItemRow { id: number; productId: number; productName: string; quantity: number; unitPrice: string; lineTotal: string }
