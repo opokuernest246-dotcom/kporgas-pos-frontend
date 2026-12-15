@@ -51,6 +51,11 @@ export interface InventorySummary {
     inTransitUnits: number; inTransitValue: string; companyUnits: number; companyValue: string; companySellingValue: string; companyProfit: string };
   branches: { branchId: number; branchName: string; units: number; damaged: number; value: string; sellingValue: string; profit: string; outOfStock: number; lowStock: number }[];
 }
+export interface NewArrival {
+  purchaseId: number; purchaseItemId: number; purchaseDate: string; invoiceRef: string | null;
+  warehouseBranchId: number; warehouseBranchName: string; productId: number; productName: string;
+  quantityReceived: number; allocatedQty: number; remainingQty: number;
+}
 export interface Matrix {
   branches: { id: number; name: string; code: string }[];
   rows: { productId: number; name: string; category: string; minStockLevel: number; stock: Record<string, number>; total: number }[];

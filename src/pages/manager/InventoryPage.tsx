@@ -8,7 +8,7 @@ import { Field, PageHeader, Pager, StockBadge, TableWrap, Td, Th, btnGhost, btnP
 import { useApi } from "../../hooks/useApi";
 import { useDebounce } from "../../hooks/useDebounce";
 import { api, errorMessage } from "../../services/api";
-import type { Branch, InventorySummary, Matrix, Paged, Product, StockItem } from "../../types";
+import type { Branch, InventorySummary, Matrix, NewArrival, Paged, Product, StockItem } from "../../types";
 import { formatGHS } from "../../utils/format";
 import { addStockSchema, adjustSchema } from "../../validations/management";
 
@@ -99,12 +99,81 @@ function MatrixView({ search }: { search: string }) {
   );
 }
 
+function NewArrivalsView({ branches, search, onDistributed }: { branches: Branch[]; search: string; onDistributed: () => void }) {
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi<{ arrivals: NewArrival[] }>("/purchases/new-arrivals");
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [destinations, setDestinations] = useState<Record<number, string>>({});
+  const [busyItem, setBusyItem] = useState<number | null>(null);
+  const activeBranches = branches.filter(branch => branch.isActive);
+  const arrivals = data?.arrivals.filter(item => item.productName.toLowerCase().includes(search.toLowerCase())) ?? [];
+
+  const distribute = async (item: NewArrival) => {
+    const quantity = Number(quantities[item.purchaseItemId] ?? 0);
+    const toBranchId = Number(destinations[item.purchaseItemId]
+      ?? activeBranches.find(branch => branch.id !== item.warehouseBranchId)?.id);
+    if (!Number.isInteger(quantity) || quantity < 1) return toast("Enter a whole quantity to distribute.", "error");
+    if (quantity > item.remainingQty) return toast(`Only ${item.remainingQty} unit(s) from this purchase are available.`, "error");
+    if (!toBranchId) return toast("Create another active branch before distributing arrivals.", "error");
+
+    setBusyItem(item.purchaseItemId);
+    try {
+      await api.post(`/purchases/${item.purchaseId}/distribute`, {
+        purchaseItemId: item.purchaseItemId, toBranchId, quantity,
+      });
+      toast(`${quantity} ${item.productName} dispatched to the selected branch.`);
+      setQuantities(current => ({ ...current, [item.purchaseItemId]: "" }));
+      reload();
+      onDistributed();
+    } catch (e) { toast(errorMessage(e), "error"); }
+    setBusyItem(null);
+  };
+
+  if (error) return <p role="alert" className="mt-4 text-danger">{error}</p>;
+  if (loading && !data) return <p role="status" className="mt-4 text-sm">Loading new arrivals…</p>;
+
+  return (
+    <div className="mt-4">
+      <p className="text-sm text-ink-soft">Only received quantities not yet assigned to a branch can be distributed. Transfers dispatch immediately; the receiving branch confirms arrival under Incoming Transfers.</p>
+      <TableWrap>
+        <thead><tr><Th>Purchase</Th><Th>Product</Th><Th>Bought</Th><Th>Distributed</Th><Th>Available</Th><Th>Destination</Th><Th>Qty to send</Th><Th /></tr></thead>
+        <tbody>
+          {arrivals.map(item => {
+            const quantity = Number(quantities[item.purchaseItemId] ?? 0);
+            const defaultDestination = activeBranches.find(branch => branch.id !== item.warehouseBranchId)?.id;
+            const destination = destinations[item.purchaseItemId] ?? String(defaultDestination ?? "");
+            const exceedsAvailable = quantity > item.remainingQty;
+            return (
+              <tr key={item.purchaseItemId}>
+                <Td>{item.purchaseDate}<div className="text-xs text-ink-soft">{item.invoiceRef || `Purchase #${item.purchaseId}`}</div></Td>
+                <Td>{item.productName}<div className="text-xs text-ink-soft">From {item.warehouseBranchName}</div></Td>
+                <Td>{item.quantityReceived}</Td><Td>{item.allocatedQty}</Td><Td className="font-semibold">{item.remainingQty}</Td>
+                <Td><select aria-label={`Destination for ${item.productName}`} className="rounded border border-rule bg-white px-2 py-1" value={destination}
+                  onChange={e => setDestinations(current => ({ ...current, [item.purchaseItemId]: e.target.value }))}>
+                  <option value="">Choose branch</option>{activeBranches.filter(branch => branch.id !== item.warehouseBranchId).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </select></Td>
+                <Td><input aria-label={`Quantity to distribute for ${item.productName}`} inputMode="numeric" className={`w-20 rounded border px-2 py-1 ${exceedsAvailable ? "border-danger" : "border-rule"}`}
+                  value={quantities[item.purchaseItemId] ?? ""} onChange={e => setQuantities(current => ({ ...current, [item.purchaseItemId]: e.target.value }))} />
+                  {exceedsAvailable && <div role="alert" className="text-xs text-danger">Exceeds available purchase quantity ({item.remainingQty}).</div>}
+                </Td>
+                <Td><button className={btnPrimary} disabled={busyItem === item.purchaseItemId || exceedsAvailable || !destination}
+                  onClick={() => distribute(item)}>{busyItem === item.purchaseItemId ? "Sending…" : "Distribute"}</button></Td>
+              </tr>
+            );
+          })}
+          {arrivals.length === 0 && <tr><Td className="text-ink-soft">No undistributed arrivals{search ? " match this search." : " available."}</Td>{Array.from({ length: 7 }).map((_, i) => <Td key={i} />)}</tr>}
+        </tbody>
+      </TableWrap>
+    </div>
+  );
+}
+
 export function InventoryPage() {
   const [params] = useSearchParams();
   const [branchId, setBranchId] = useState(params.get("branchId") ?? "");
   const [status, setStatus] = useState(params.get("status") ?? "all");
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<"list" | "compare">("list");
+  const [view, setView] = useState<"list" | "compare" | "arrivals">("list");
   const [page, setPage] = useState(1);
   const q = useDebounce(search);
   const [modal, setModal] = useState<"add" | StockItem | null>(null);
@@ -157,10 +226,12 @@ export function InventoryPage() {
         <div className="ml-auto flex gap-2" role="group" aria-label="View">
           <button className={view === "list" ? btnPrimary : btnGhost} onClick={() => setView("list")}>By branch</button>
           <button className={view === "compare" ? btnPrimary : btnGhost} onClick={() => setView("compare")}>Compare branches</button>
+          <button className={view === "arrivals" ? btnPrimary : btnGhost} onClick={() => setView("arrivals")}>New arrivals</button>
         </div>
       </div>
 
-      {view === "compare" ? <MatrixView search={q} /> : (<>
+      {view === "arrivals" ? <NewArrivalsView branches={branches.data?.branches ?? []} search={q} onDistributed={done} />
+        : view === "compare" ? <MatrixView search={q} /> : (<>
         {list.error && <p role="alert" className="mt-4 text-danger">{list.error}</p>}
         {list.loading && !list.data ? <p className="mt-4 text-sm" role="status">Loading…</p> : list.data && (<>
           <TableWrap>
