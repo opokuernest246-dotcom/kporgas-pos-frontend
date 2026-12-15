@@ -134,6 +134,7 @@ function NewArrivalsView({ branches, search, onDistributed }: { branches: Branch
 
   return (
     <div className="mt-4">
+      <h2 className="mb-2 text-sm font-semibold text-ink-soft">New arrival products</h2>
       <p className="text-sm text-ink-soft">Only received quantities not yet assigned to a branch can be distributed. Transfers dispatch immediately; the receiving branch confirms arrival under Incoming Transfers.</p>
       <TableWrap>
         <thead><tr><Th>Purchase</Th><Th>Product</Th><Th>Bought</Th><Th>Distributed</Th><Th>Available</Th><Th>Destination</Th><Th>Qty to send</Th><Th /></tr></thead>
@@ -173,7 +174,7 @@ export function InventoryPage() {
   const [branchId, setBranchId] = useState(params.get("branchId") ?? "");
   const [status, setStatus] = useState(params.get("status") ?? "all");
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<"list" | "compare" | "arrivals">("list");
+  const [view, setView] = useState<"list" | "compare">("list");
   const [page, setPage] = useState(1);
   const q = useDebounce(search);
   const [modal, setModal] = useState<"add" | StockItem | null>(null);
@@ -226,12 +227,12 @@ export function InventoryPage() {
         <div className="ml-auto flex gap-2" role="group" aria-label="View">
           <button className={view === "list" ? btnPrimary : btnGhost} onClick={() => setView("list")}>By branch</button>
           <button className={view === "compare" ? btnPrimary : btnGhost} onClick={() => setView("compare")}>Compare branches</button>
-          <button className={view === "arrivals" ? btnPrimary : btnGhost} onClick={() => setView("arrivals")}>New arrivals</button>
         </div>
       </div>
 
-      {view === "arrivals" ? <NewArrivalsView branches={branches.data?.branches ?? []} search={q} onDistributed={done} />
-        : view === "compare" ? <MatrixView search={q} /> : (<>
+      <NewArrivalsView branches={branches.data?.branches ?? []} search={q} onDistributed={done} />
+
+      {view === "compare" ? <MatrixView search={q} /> : (<>
         {list.error && <p role="alert" className="mt-4 text-danger">{list.error}</p>}
         {list.loading && !list.data ? <p className="mt-4 text-sm" role="status">Loading…</p> : list.data && (<>
           <TableWrap>
