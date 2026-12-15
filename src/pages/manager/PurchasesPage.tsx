@@ -15,7 +15,6 @@ function QuickProductModal({ categories, onClose, onSaved }: { categories: Categ
   const [categoryId, setCategoryId] = useState("");
   const [costPrice, setCostPrice] = useState("");
   const [sellingPrice, setSellingPrice] = useState("");
-  const [minStockLevel, setMinStockLevel] = useState("0");
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (name.trim().length < 2) return toast("Enter a product name.", "error");
@@ -25,7 +24,7 @@ function QuickProductModal({ categories, onClose, onSaved }: { categories: Categ
     setBusy(true);
     try {
       await api.post("/products", { name: name.trim(), categoryId: Number(categoryId), costPrice, sellingPrice,
-        minStockLevel: Number(minStockLevel), isActive: true });
+        minStockLevel: 5, isActive: true });
       toast("New product registered.");
       onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
@@ -39,7 +38,6 @@ function QuickProductModal({ categories, onClose, onSaved }: { categories: Categ
         <label className="text-sm">Cost price (GH₵)<input inputMode="decimal" className={inputCls} value={costPrice} onChange={e => setCostPrice(e.target.value)} /></label>
         <label className="text-sm">Selling price (GH₵)<input inputMode="decimal" className={inputCls} value={sellingPrice} onChange={e => setSellingPrice(e.target.value)} /></label>
       </div>
-      <label className="mt-3 block text-sm">Low-stock alert at<input inputMode="numeric" className={inputCls} value={minStockLevel} onChange={e => setMinStockLevel(e.target.value)} /></label>
       <div className="mt-5 flex justify-end gap-2"><button className={btnGhost} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Register product"}</button></div>
     </Modal>
   );
@@ -66,7 +64,10 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     .filter(p => Number(quantities[p.id] ?? 0) > 0)
     .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.costPrice ?? "0" }));
   const selected = (products.data?.products ?? []).filter(p => Number(quantities[p.id] ?? 0) > 0);
-  const purchaseTotal = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
+  const potentialProfit = selected.reduce((sum, product) => {
+    const quantity = Number(quantities[product.id] ?? 0);
+    return sum + quantity * (Number(product.sellingPrice) - Number(product.costPrice ?? 0));
+  }, 0);
 
   const addOne = (product: Product) => {
     setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
@@ -117,15 +118,18 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             const added = Number(quantities[product.id] ?? 0);
             const old = oldByProduct.get(product.id) ?? 0;
             const cost = Number(product.costPrice ?? 0);
+            const sellingPrice = Number(product.sellingPrice);
             return (
-              <div key={product.id} className="flex items-center justify-between gap-3 border-t border-rule py-2 text-sm first:border-t-0">
-                <span className="font-medium">{product.name}</span>
-                <span className="text-ink-soft">{old} + {added} = <strong className="text-ink">{old + added}</strong></span>
-                <span className="whitespace-nowrap">{added} × {formatGHS(product.costPrice ?? "0")} = <strong>{formatGHS((added * cost).toFixed(2))}</strong></span>
+              <div key={product.id} className="grid grid-cols-2 gap-3 border-t border-rule py-2 text-sm first:border-t-0 sm:grid-cols-5">
+                <div><div className="text-xs text-ink-soft">Product</div><div className="font-medium">{product.name}</div></div>
+                <div><div className="text-xs text-ink-soft">Stock (+ quantity)</div><div className="text-ink-soft">{old} + {added} = <strong className="text-ink">{old + added}</strong></div></div>
+                <div><div className="text-xs text-ink-soft">Selling price</div><div>{formatGHS(product.sellingPrice)}</div></div>
+                <div><div className="text-xs text-ink-soft">Cost price</div><div>{formatGHS(product.costPrice ?? "0")}</div></div>
+                <div><div className="text-xs text-ink-soft">Potential profit</div><div className="font-semibold">{formatGHS((added * (sellingPrice - cost)).toFixed(2))}</div></div>
               </div>
             );
           })}
-          <div className="mt-2 flex justify-end border-t border-rule pt-2 text-lg font-bold">Total: {formatGHS(purchaseTotal.toFixed(2))}</div>
+          <div className="mt-2 flex justify-end border-t border-rule pt-2 text-lg font-bold">Potential profit: {formatGHS(potentialProfit.toFixed(2))}</div>
         </div>
       )}
       {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
