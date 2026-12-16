@@ -20,16 +20,9 @@ type PeriodSales = {
   company: { amounts: (string | null)[]; total: string };
 };
 
-function movePeriod(date: string, period: Period, direction: -1 | 1) {
+function moveWeek(date: string, direction: -1 | 1) {
   const next = new Date(`${date}T00:00:00.000Z`);
-  if (period === "week") next.setUTCDate(next.getUTCDate() + direction * 7);
-  else if (period === "month") {
-    next.setUTCDate(1);
-    next.setUTCMonth(next.getUTCMonth() + direction);
-  } else {
-    next.setUTCMonth(0, 1);
-    next.setUTCFullYear(next.getUTCFullYear() + direction);
-  }
+  next.setUTCDate(next.getUTCDate() + direction * 7);
   return next.toISOString().slice(0, 10);
 }
 
@@ -38,14 +31,15 @@ export function DailyReportPage() {
   const branches = useApi<{ branches: Branch[] }>("/branches");
   const [branchId, setBranchId] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [reportPeriod, setReportPeriod] = useState<Period>("week");
   const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));
   const [salesAmount, setSalesAmount] = useState("");
   const [savingSales, setSavingSales] = useState(false);
   const [confirm, setConfirm] = useState<"close" | "reopen" | null>(null);
   useEffect(() => { if (!branchId && branches.data?.branches[0]) setBranchId(String(branches.data.branches[0].id)); }, [branches.data, branchId]);
   const { data: r, error, loading, reload } = useApi<R>("/reports/daily", { branchId, date }, !!branchId);
-  const periodReport = useApi<PeriodSales>("/reports/daily-sales/period", { period: reportPeriod, date: reportDate }, !!reportDate);
+  const weeklyReport = useApi<PeriodSales>("/reports/daily-sales/period", { period: "week", date: reportDate }, !!reportDate);
+  const monthlyReport = useApi<PeriodSales>("/reports/daily-sales/period", { period: "month", date: reportDate }, !!reportDate);
+  const yearlyReport = useApi<PeriodSales>("/reports/daily-sales/period", { period: "year", date: reportDate }, !!reportDate);
   useEffect(() => { setSalesAmount(r?.manualSalesAmount ?? ""); }, [r?.branch?.id, r?.date, r?.manualSalesAmount]);
 
   const act = async (what: "close" | "reopen") => {
@@ -60,11 +54,15 @@ export function DailyReportPage() {
       await api.post("/reports/daily/sales", { branchId: Number(branchId), date, amount: salesAmount });
       toast("Daily sales amount saved");
       reload();
-      periodReport.reload();
+      weeklyReport.reload();
+      monthlyReport.reload();
+      yearlyReport.reload();
     } catch (e) { toast(errorMessage(e), "error"); }
     finally { setSavingSales(false); }
   };
-  const shiftPeriod = (direction: -1 | 1) => setReportDate(current => movePeriod(current, reportPeriod, direction));
+  const shiftWeek = (direction: -1 | 1) => setReportDate(current => moveWeek(current, direction));
+  const yearTotalByBranch = new Map<number, string>();
+  yearlyReport.data?.branches.forEach(branch => yearTotalByBranch.set(branch.branchId, branch.total));
 
   return (
     <div>
@@ -94,34 +92,56 @@ export function DailyReportPage() {
         </section>
       </>)}
       <section className="mt-8">
-        <h2 className="text-lg font-semibold">Sales totals</h2>
-        <p className="mt-1 text-sm text-ink-soft">Totals are calculated from the saved daily amounts for each branch. No separate period entries are added.</p>
+        <h2 className="text-lg font-semibold">Weekly sales report</h2>
+        <p className="mt-1 text-sm text-ink-soft">Weekly, monthly, and yearly totals are calculated from saved daily amounts. No separate period entries are added.</p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="text-sm">Period<select className={`${inputCls} max-w-[10rem]`} value={reportPeriod} onChange={e => {
-            const value = e.target.value;
-            if (value === "week" || value === "month" || value === "year") setReportPeriod(value);
-          }}>
-            <option value="week">Week</option><option value="month">Month</option><option value="year">Year</option>
-          </select></label>
-          <label className="text-sm">Report date<input type="date" required className={`${inputCls} max-w-[11rem]`} value={reportDate} onChange={e => setReportDate(e.target.value)} /></label>
-          <button type="button" className={btnGhost} onClick={() => shiftPeriod(-1)}>Previous {reportPeriod}</button>
-          <button type="button" className={btnGhost} onClick={() => shiftPeriod(1)}>Next {reportPeriod}</button>
+          <label className="text-sm">Week containing<input type="date" required className={`${inputCls} max-w-[11rem]`} value={reportDate} onChange={e => setReportDate(e.target.value)} /></label>
+          <button type="button" className={btnGhost} onClick={() => shiftWeek(-1)}>Previous week</button>
+          <button type="button" className={btnGhost} onClick={() => shiftWeek(1)}>Next week</button>
         </div>
-        {periodReport.error && <p role="alert" className="mt-3 text-danger">{periodReport.error}</p>}
-        {periodReport.loading && !periodReport.data && <p role="status" className="mt-3 text-sm">Loading {reportPeriod} totals…</p>}
-        {periodReport.data && <>
-          <p className="mb-3 mt-3 text-sm font-medium">{periodReport.data.startDate} – {periodReport.data.endDate}</p>
-          <TableWrap><thead><tr><Th>Branch</Th>{periodReport.data.columns.map(column => <Th key={column.key}>{column.label}</Th>)}<Th>Period total</Th></tr></thead>
+        {(weeklyReport.error || monthlyReport.error || yearlyReport.error) && <p role="alert" className="mt-3 text-danger">{weeklyReport.error || monthlyReport.error || yearlyReport.error}</p>}
+        {(weeklyReport.loading || monthlyReport.loading || yearlyReport.loading) && <p role="status" className="mt-3 text-sm">Updating sales totals…</p>}
+        {weeklyReport.data && !weeklyReport.loading && <>
+          <p className="mb-3 mt-3 text-sm font-medium">{weeklyReport.data.startDate} – {weeklyReport.data.endDate}</p>
+          <TableWrap><thead><tr><Th>Branch</Th>{weeklyReport.data.columns.map(column => <Th key={column.key}>{column.label}</Th>)}<Th>Week total</Th></tr></thead>
             <tbody>
-              {periodReport.data.branches.map(branch => <tr key={branch.branchId}>
+              {weeklyReport.data.branches.map(branch => <tr key={branch.branchId}>
                 <Td className="font-medium">{branch.branchName}</Td>
-                {branch.amounts.map((amount, index) => <Td key={periodReport.data!.columns[index]?.key}>{amount === null ? "—" : money(amount)}</Td>)}
+                {branch.amounts.map((amount, index) => <Td key={weeklyReport.data!.columns[index]?.key}>{amount === null ? "—" : money(amount)}</Td>)}
                 <Td className="font-semibold">{money(branch.total)}</Td>
               </tr>)}
               <tr className="bg-paper font-semibold">
                 <Td>All branches</Td>
-                {periodReport.data.company.amounts.map((amount, index) => <Td key={periodReport.data!.columns[index]?.key}>{amount === null ? "—" : money(amount)}</Td>)}
-                <Td>{money(periodReport.data.company.total)}</Td>
+                {weeklyReport.data.company.amounts.map((amount, index) => <Td key={weeklyReport.data!.columns[index]?.key}>{amount === null ? "—" : money(amount)}</Td>)}
+                <Td>{money(weeklyReport.data.company.total)}</Td>
+              </tr>
+            </tbody>
+          </TableWrap>
+        </>}
+        {monthlyReport.data && yearlyReport.data && !monthlyReport.loading && !yearlyReport.loading && <>
+          <h3 className="mb-3 mt-8 text-lg font-semibold">Monthly and yearly totals</h3>
+          <p className="mb-3 text-sm text-ink-soft">For the month and year containing {reportDate}.</p>
+          <div className="mb-4 grid gap-4 sm:grid-cols-2">
+            <section className="rounded-lg border border-rule bg-white p-4 shadow-sm">
+              <p className="text-sm text-ink-soft">Month total · {monthlyReport.data.startDate.slice(0, 7)}</p>
+              <p className="mt-1 text-2xl font-bold">{money(monthlyReport.data.company.total)}</p>
+            </section>
+            <section className="rounded-lg border border-rule bg-white p-4 shadow-sm">
+              <p className="text-sm text-ink-soft">Year total · {yearlyReport.data.startDate.slice(0, 4)}</p>
+              <p className="mt-1 text-2xl font-bold">{money(yearlyReport.data.company.total)}</p>
+            </section>
+          </div>
+          <TableWrap><thead><tr><Th>Branch</Th><Th>Month total</Th><Th>Year total</Th></tr></thead>
+            <tbody>
+              {monthlyReport.data.branches.map(branch => <tr key={branch.branchId}>
+                <Td className="font-medium">{branch.branchName}</Td>
+                <Td>{money(branch.total)}</Td>
+                <Td>{money(yearTotalByBranch.get(branch.branchId))}</Td>
+              </tr>)}
+              <tr className="bg-paper font-semibold">
+                <Td>All branches</Td>
+                <Td>{money(monthlyReport.data.company.total)}</Td>
+                <Td>{money(yearlyReport.data.company.total)}</Td>
               </tr>
             </tbody>
           </TableWrap>
