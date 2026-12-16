@@ -3,13 +3,14 @@ import { useToast } from "../../components/Toast";
 import { PageHeader, Pager, TableWrap, Td, Th, btnGhost, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { useDebounce } from "../../hooks/useDebounce";
-import { errorMessage } from "../../services/api";
+import { api, errorMessage } from "../../services/api";
 import type { Branch, Category, Paged } from "../../types";
 import { downloadFile } from "../../utils/download";
 import { formatGHS } from "../../utils/format";
 
 type AuditRow = {
   branchId: number; branchName: string; productId: number; productName: string; categoryName: string;
+  isActive: boolean;
   opening: number; purchaseReceived: number; fromOtherBranches: number; otherAdditions: number; sellableReturns: number;
   sold: number; transferredOut: number; otherDeductions: number; closing: number; leftNow: number;
   reservedQty: number; damagedQty: number; matchesLive: boolean | null; unitsInTransit: number;
@@ -17,6 +18,7 @@ type AuditRow = {
 };
 type ProductTotal = { productId: number; productName: string; categoryName: string; received: number; sold: number; transferredOut: number; leftNow: number; unitsInTransit: number; valueAtCost: string };
 type StockAudit = Paged & {
+  filters: { from: string; to: string; branchId: number | null; categoryId: number | null; search: string };
   rows: AuditRow[];
   branches: { id: number; name: string }[];
   productTotals: ProductTotal[];
@@ -32,6 +34,8 @@ export function StockAuditPage() {
   const [filters, setFilters] = useState({ from: monthStart(), to: today(), branchId: "", categoryId: "", search: "" });
   const [page, setPage] = useState(1);
   const [view, setView] = useState<View>("product");
+  const [receivedQuantities, setReceivedQuantities] = useState<Record<number, string>>({});
+  const [receiving, setReceiving] = useState(false);
   const search = useDebounce(filters.search);
   const params = {
     from: filters.from, to: filters.to, branchId: filters.branchId || undefined,
@@ -42,12 +46,57 @@ export function StockAuditPage() {
   const categories = useApi<{ categories: Category[] }>("/categories");
   const setFilter = (key: keyof typeof filters, value: string) => {
     setFilters(current => ({ ...current, [key]: value }));
+    if (key === "branchId") setReceivedQuantities({});
     setPage(1);
   };
   const exportReport = (format: "xlsx" | "pdf") =>
     downloadFile("/reports/stock-audit/export", { ...params, format }, `stock-audit.${format}`)
       .catch(error => toast(errorMessage(error), "error"));
   const data = report.data;
+  const dataMatchesFilters = !!data
+    && data.filters.from === filters.from
+    && data.filters.to === filters.to
+    && data.filters.branchId === (filters.branchId ? Number(filters.branchId) : null)
+    && data.filters.categoryId === (filters.categoryId ? Number(filters.categoryId) : null)
+    && data.filters.search === filters.search.trim()
+    && data.page === page;
+  const receivingRows = dataMatchesFilters ? data.rows.filter(row => row.isActive) : [];
+  const selectedBranch = branches.data?.branches.find(branch => branch.id === Number(filters.branchId));
+  const receiveItems = receivingRows.flatMap(row => {
+    const quantity = Number(receivedQuantities[row.productId] ?? 0);
+    return Number.isInteger(quantity) && quantity > 0
+      ? [{ productId: row.productId, quantity }]
+      : [];
+  });
+  const receivedTotal = receivingRows.reduce((sum, row) => {
+    const quantity = Number(receivedQuantities[row.productId] ?? 0);
+    return sum + (Number.isInteger(quantity) && quantity > 0 ? quantity * Number(row.costPrice) : 0);
+  }, 0);
+  const hasInvalidQuantity = receivingRows.some(row => {
+    const raw = receivedQuantities[row.productId] ?? "";
+    if (!raw) return false;
+    const quantity = Number(raw);
+    return !Number.isInteger(quantity) || quantity < 0 || quantity > 1_000_000;
+  });
+  const saveReceivedStock = async () => {
+    if (!selectedBranch || !data) return;
+    if (hasInvalidQuantity) return toast("Enter whole quantities from 0 to 1,000,000.", "error");
+    if (!receiveItems.length) return toast("Enter a quantity for at least one product.", "error");
+    setReceiving(true);
+    try {
+      const response = await api.post<{ totalCost: string; items: { quantity: number }[] }>("/inventory/receive-stock", {
+        branchId: selectedBranch.id, items: receiveItems,
+      });
+      const units = response.data.items.reduce((sum, item) => sum + item.quantity, 0);
+      toast(`Received ${units} items for ${selectedBranch.name}. Total at fixed cost: ${formatGHS(response.data.totalCost)}.`);
+      setReceivedQuantities({});
+      report.reload();
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setReceiving(false);
+    }
+  };
 
   return (
     <div>
@@ -60,13 +109,61 @@ export function StockAuditPage() {
         <label className="text-sm">From<input type="date" className={inputCls} value={filters.from} onChange={e => setFilter("from", e.target.value)} /></label>
         <label className="text-sm">To<input type="date" className={inputCls} value={filters.to} onChange={e => setFilter("to", e.target.value)} /></label>
         <label className="text-sm">Branch<select className={inputCls} value={filters.branchId} onChange={e => setFilter("branchId", e.target.value)}>
-          <option value="">All branches</option>{branches.data?.branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          <option value="">All branches</option>{branches.data?.branches.filter(branch => branch.isActive).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select></label>
         <label className="text-sm">Category<select className={inputCls} value={filters.categoryId} onChange={e => setFilter("categoryId", e.target.value)}>
           <option value="">All categories</option>{categories.data?.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select></label>
         <label className="text-sm">Product search<input className={inputCls} value={filters.search} onChange={e => setFilter("search", e.target.value)} placeholder="Product name" /></label>
       </div>
+
+      {filters.branchId ? (
+        <section className="mt-5 overflow-hidden rounded-lg border border-rule bg-white">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule bg-paper px-4 py-3">
+            <div>
+              <h2 className="font-semibold">Receive goods{selectedBranch ? ` · ${selectedBranch.name}` : ""}</h2>
+              <p className="mt-1 text-xs text-ink-soft">Enter quantities received for this branch. Unit prices use each product’s fixed cost price; the receipt total is calculated automatically.</p>
+            </div>
+            <div className="text-right">
+              <div className="text-xs text-ink-soft">Calculated total</div>
+              <div className="text-lg font-bold">{formatGHS(receivedTotal)}</div>
+            </div>
+          </div>
+          {report.error && <p role="alert" className="px-4 pt-3 text-danger">{report.error}</p>}
+          {report.loading || !dataMatchesFilters ? <p className="px-4 py-4 text-sm" role="status">Loading products…</p> : data && (
+            <>
+              <TableWrap>
+                <thead><tr><Th>Product</Th><Th>Current stock</Th><Th>Items received</Th><Th>Fixed unit price</Th><Th>Calculated total</Th></tr></thead>
+                <tbody>
+                  {receivingRows.map(row => {
+                    const quantity = Number(receivedQuantities[row.productId] ?? 0);
+                    return <tr key={row.productId}>
+                      <Td>{row.productName}<div className="text-xs text-ink-soft">{row.categoryName}</div></Td>
+                      <Td>{row.leftNow}</Td>
+                      <Td><input aria-label={`Items received for ${row.productName}`} type="number" min="0" max="1000000" step="1"
+                        className={`${inputCls} !mt-0 max-w-36`} value={receivedQuantities[row.productId] ?? ""}
+                        onChange={event => setReceivedQuantities(current => ({ ...current, [row.productId]: event.target.value }))} /></Td>
+                      <Td>{formatGHS(row.costPrice)}</Td>
+                      <Td className="font-semibold">{Number.isInteger(quantity) && quantity > 0 ? formatGHS(quantity * Number(row.costPrice)) : "—"}</Td>
+                    </tr>;
+                  })}
+                  {receivingRows.length === 0 && <tr><Td className="text-ink-soft">No active products match these filters.</Td><Td /><Td /><Td /><Td /></tr>}
+                </tbody>
+              </TableWrap>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-3">
+                <p className="text-xs text-ink-soft">Only the selected branch’s stock changes. Capital tracking is not changed.</p>
+                <button className="rounded bg-marigold px-4 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={receiving || !selectedBranch || !receiveItems.length || hasInvalidQuantity}
+                  onClick={saveReceivedStock}>{receiving ? "Saving receipt…" : "Save received goods"}</button>
+              </div>
+            </>
+          )}
+        </section>
+      ) : (
+        <p className="mt-5 rounded-lg border border-rule bg-white px-4 py-3 text-sm text-ink-soft">
+          Choose a branch above to enter received quantities and record stock for that branch.
+        </p>
+      )}
 
       <div className="mt-4 flex justify-end gap-2" role="group" aria-label="Stock audit view">
         <button className={view === "product" ? "rounded bg-marigold px-3 py-1.5 text-sm font-medium text-ink" : btnGhost} onClick={() => setView("product")}>By product</button>
@@ -143,8 +240,14 @@ export function StockAuditPage() {
                 {rows.map(row => <tr key={row.productId} className={row.matchesLive === false ? "bg-danger/10 text-danger" : ""}>
                   <Td>{row.productName}<div className="text-xs text-ink-soft">{row.categoryName}</div>
                     {row.matchesLive === false && <div className="mt-1 text-xs font-medium">Does not match live stock, investigate</div>}</Td>
-                  <Td>{row.transferredOut}</Td><Td>{`+${row.otherAdditions} / -${row.otherDeductions}`}</Td><Td className="font-semibold">{row.leftNow}</Td>
-                  <Td>{row.unitsInTransit}</Td><Td>{formatGHS(row.valueAtCost)}</Td>
+                  <Td>{row.opening}</Td>
+                  <Td>{row.purchaseReceived + row.fromOtherBranches + row.sellableReturns}</Td>
+                  <Td>{row.sold}</Td>
+                  <Td>{row.transferredOut}</Td>
+                  <Td>{`+${row.otherAdditions} / -${row.otherDeductions}`}</Td>
+                  <Td className="font-semibold">{row.leftNow}</Td>
+                  <Td>{row.unitsInTransit}</Td>
+                  <Td>{formatGHS(row.valueAtCost)}</Td>
                 </tr>)}
                 {rows.length === 0 && <tr><Td className="text-ink-soft">No products match these filters.</Td><Td /><Td /><Td /><Td /><Td /><Td /><Td /><Td /></tr>}
               </tbody>

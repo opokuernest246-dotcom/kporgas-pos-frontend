@@ -109,7 +109,7 @@ export interface Transfer {
 }
 export interface ExpenseRow { id: number; branchId: number; branchName: string; category: string; amount: string; expenseDate: string; reference: string | null; notes: string | null; voided: boolean }
 export interface CapitalOperation {
-  id: number; branchId: number; branchName: string; periodStart: string; periodEnd: string;
+  id: number; branchId: number | null; branchName: string; periodStart: string; periodEnd: string;
   oldCapital: string; cashIn: string; newLoad: string; expenses: string; newCapital: string; actualCapital: string;
 }
 export interface ReturnRow {

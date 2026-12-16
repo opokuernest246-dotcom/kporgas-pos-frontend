@@ -7,7 +7,6 @@ import type { Branch, CapitalOperation, Paged } from "../../types";
 import { formatGHS } from "../../utils/format";
 
 type OperationForm = {
-  branchId: string;
   periodStart: string;
   periodEnd: string;
   oldCapital: string;
@@ -23,7 +22,6 @@ const today = () => {
 };
 
 const emptyForm = (): OperationForm => ({
-  branchId: "",
   periodStart: today(),
   periodEnd: today(),
   oldCapital: "",
@@ -72,14 +70,9 @@ export function ExpensesPage() {
 
     setSaving(true);
     try {
-      await api.post("/capital-tracking", { ...form, branchId: Number(form.branchId) });
+      await api.post("/capital-tracking", form);
       toast("Capital operation added");
-      setForm(current => ({
-        ...emptyForm(),
-        branchId: current.branchId,
-        periodStart: current.periodStart,
-        periodEnd: current.periodEnd,
-      }));
+      setForm(current => ({ ...emptyForm(), periodStart: current.periodStart, periodEnd: current.periodEnd }));
       setPage(1);
       operations.reload();
     } catch (error) {
@@ -99,7 +92,7 @@ export function ExpensesPage() {
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-leaf">Capital & inventory</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink md:text-3xl">Fishing Equipment</h1>
-        <p className="mt-2 text-sm text-ink-soft">Record capital movement for a branch and date range. Calculated totals update automatically.</p>
+        <p className="mt-2 text-sm text-ink-soft">Record company-wide capital movement for a date range. Calculated totals update automatically.</p>
       </header>
 
       <section className="rounded-2xl border border-rule bg-white p-5 shadow-sm md:p-6">
@@ -109,15 +102,6 @@ export function ExpensesPage() {
         </div>
         <form onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block text-sm font-medium text-ink">
-              Branch
-              <select required className={inputCls} value={form.branchId} onChange={event => updateForm("branchId", event.target.value)}>
-                <option value="">Choose a branch</option>
-                {branches.data?.branches.filter(branch => branch.isActive).map(branch => (
-                  <option key={branch.id} value={branch.id}>{branch.name}</option>
-                ))}
-              </select>
-            </label>
             <label className="block text-sm font-medium text-ink">
               Period from
               <input required type="date" className={inputCls} value={form.periodStart} onChange={event => updateForm("periodStart", event.target.value)} />
@@ -142,11 +126,10 @@ export function ExpensesPage() {
               </label>
             ))}
           </div>
-          {branches.error && <p role="alert" className="mt-3 text-sm text-danger">{branches.error}</p>}
           {formError && <p role="alert" className="mt-3 text-sm text-danger">{formError}</p>}
           <div className="mt-5 flex flex-col gap-3 border-t border-rule pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-ink-soft">New capital = old goods capital − cash in − expenses · Actual capital = new capital + New In</p>
-            <button type="submit" className={btnPrimary} disabled={saving || !branches.data?.branches.length}>
+            <button type="submit" className={btnPrimary} disabled={saving}>
               {saving ? "Saving…" : "Add operation"}
             </button>
           </div>
@@ -157,7 +140,7 @@ export function ExpensesPage() {
         <div className="flex flex-col gap-4 border-b border-rule p-5 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-ink">Capital operations</h2>
-            <p className="mt-1 text-sm text-ink-soft">Browse saved figures by branch and period.</p>
+            <p className="mt-1 text-sm text-ink-soft">Browse company-wide and branch records by period.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <select aria-label="Filter by branch" className={`${inputCls} !mt-0`} value={branchFilter} onChange={event => setFilter(setBranchFilter, event.target.value)}>
@@ -175,6 +158,7 @@ export function ExpensesPage() {
           </div>
         </div>
 
+        {branches.error && <p role="alert" className="m-5 rounded-lg bg-danger/5 px-4 py-3 text-sm text-danger">{branches.error}</p>}
         {operations.error && <p role="alert" className="m-5 rounded-lg bg-danger/5 px-4 py-3 text-sm text-danger">{operations.error}</p>}
         {operations.loading && !operations.data && <p className="p-5 text-sm text-ink-soft" role="status">Loading capital operations…</p>}
         {operations.data && (
