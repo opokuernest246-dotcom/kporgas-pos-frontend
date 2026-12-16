@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useToast } from "../../components/Toast";
 import { PageHeader, Pager, TableWrap, Td, Th, btnGhost, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
@@ -14,7 +14,7 @@ type AuditRow = {
   opening: number; purchaseReceived: number; fromOtherBranches: number; otherAdditions: number; sellableReturns: number;
   sold: number; transferredOut: number; otherDeductions: number; closing: number; leftNow: number;
   reservedQty: number; damagedQty: number; matchesLive: boolean | null; unitsInTransit: number;
-  costPrice: string; valueAtCost: string;
+  costPrice: string; sellingPrice: string; valueAtCost: string;
 };
 type ProductTotal = { productId: number; productName: string; categoryName: string; received: number; sold: number; transferredOut: number; leftNow: number; unitsInTransit: number; valueAtCost: string };
 type StockAudit = Paged & {
@@ -34,8 +34,9 @@ export function StockAuditPage() {
   const [filters, setFilters] = useState({ from: monthStart(), to: today(), branchId: "", categoryId: "", search: "" });
   const [page, setPage] = useState(1);
   const [view, setView] = useState<View>("product");
-  const [receivedQuantities, setReceivedQuantities] = useState<Record<number, string>>({});
-  const [receiving, setReceiving] = useState(false);
+  const [soldQuantities, setSoldQuantities] = useState<Record<number, string>>({});
+  const [recordingSale, setRecordingSale] = useState(false);
+  const pendingRequest = useRef<{ fingerprint: string; requestId: string } | null>(null);
   const search = useDebounce(filters.search);
   const params = {
     from: filters.from, to: filters.to, branchId: filters.branchId || undefined,
@@ -46,7 +47,7 @@ export function StockAuditPage() {
   const categories = useApi<{ categories: Category[] }>("/categories");
   const setFilter = (key: keyof typeof filters, value: string) => {
     setFilters(current => ({ ...current, [key]: value }));
-    if (key === "branchId") setReceivedQuantities({});
+    setSoldQuantities({});
     setPage(1);
   };
   const exportReport = (format: "xlsx" | "pdf") =>
@@ -62,39 +63,45 @@ export function StockAuditPage() {
     && data.page === page;
   const receivingRows = dataMatchesFilters ? data.rows.filter(row => row.isActive) : [];
   const selectedBranch = branches.data?.branches.find(branch => branch.id === Number(filters.branchId));
-  const receiveItems = receivingRows.flatMap(row => {
-    const quantity = Number(receivedQuantities[row.productId] ?? 0);
+  const soldItems = receivingRows.flatMap(row => {
+    const quantity = Number(soldQuantities[row.productId] ?? 0);
     return Number.isInteger(quantity) && quantity > 0
       ? [{ productId: row.productId, quantity }]
       : [];
   });
-  const receivedTotal = receivingRows.reduce((sum, row) => {
-    const quantity = Number(receivedQuantities[row.productId] ?? 0);
-    return sum + (Number.isInteger(quantity) && quantity > 0 ? quantity * Number(row.costPrice) : 0);
+  const totalAmount = receivingRows.reduce((sum, row) => {
+    const quantity = Number(soldQuantities[row.productId] ?? 0);
+    return sum + (Number.isInteger(quantity) && quantity > 0 ? quantity * Number(row.sellingPrice) : 0);
   }, 0);
   const hasInvalidQuantity = receivingRows.some(row => {
-    const raw = receivedQuantities[row.productId] ?? "";
+    const raw = soldQuantities[row.productId] ?? "";
     if (!raw) return false;
     const quantity = Number(raw);
-    return !Number.isInteger(quantity) || quantity < 0 || quantity > 1_000_000;
+    return !Number.isInteger(quantity) || quantity < 0 || quantity > 1_000_000
+      || quantity > Math.max(0, row.leftNow - row.reservedQty);
   });
-  const saveReceivedStock = async () => {
+  const recordManualSale = async () => {
     if (!selectedBranch || !data) return;
-    if (hasInvalidQuantity) return toast("Enter whole quantities from 0 to 1,000,000.", "error");
-    if (!receiveItems.length) return toast("Enter a quantity for at least one product.", "error");
-    setReceiving(true);
+    if (hasInvalidQuantity) return toast("Enter whole quantities within available, unreserved stock.", "error");
+    if (!soldItems.length) return toast("Enter a quantity sold for at least one product.", "error");
+    const fingerprint = JSON.stringify({ branchId: selectedBranch.id, items: soldItems });
+    if (!pendingRequest.current || pendingRequest.current.fingerprint !== fingerprint) {
+      pendingRequest.current = { fingerprint, requestId: crypto.randomUUID() };
+    }
+    setRecordingSale(true);
     try {
-      const response = await api.post<{ totalCost: string; items: { quantity: number }[] }>("/inventory/receive-stock", {
-        branchId: selectedBranch.id, items: receiveItems,
+      const response = await api.post<{ totalAmount: string; items: { quantity: number }[] }>("/inventory/manual-sales", {
+        branchId: selectedBranch.id, requestId: pendingRequest.current.requestId, items: soldItems,
       });
       const units = response.data.items.reduce((sum, item) => sum + item.quantity, 0);
-      toast(`Received ${units} items for ${selectedBranch.name}. Total at fixed cost: ${formatGHS(response.data.totalCost)}.`);
-      setReceivedQuantities({});
+      toast(`Recorded ${units} items sold for ${selectedBranch.name}. Total at fixed price: ${formatGHS(response.data.totalAmount)}.`);
+      pendingRequest.current = null;
+      setSoldQuantities({});
       report.reload();
     } catch (error) {
       toast(errorMessage(error), "error");
     } finally {
-      setReceiving(false);
+      setRecordingSale(false);
     }
   };
 
@@ -121,47 +128,57 @@ export function StockAuditPage() {
         <section className="mt-5 overflow-hidden rounded-lg border border-rule bg-white">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule bg-paper px-4 py-3">
             <div>
-              <h2 className="font-semibold">Receive goods{selectedBranch ? ` · ${selectedBranch.name}` : ""}</h2>
-              <p className="mt-1 text-xs text-ink-soft">Enter quantities received for this branch. Unit prices use each product’s fixed cost price; the receipt total is calculated automatically.</p>
+              <h2 className="font-semibold">Record items sold{selectedBranch ? ` · ${selectedBranch.name}` : ""}</h2>
+              <p className="mt-1 text-xs text-ink-soft">Enter quantities sold at this branch. Prices are fixed to each product’s selling price. Saving deducts stock only; it does not create a sale or payment record.</p>
             </div>
             <div className="text-right">
-              <div className="text-xs text-ink-soft">Calculated total</div>
-              <div className="text-lg font-bold">{formatGHS(receivedTotal)}</div>
+              <div className="text-xs text-ink-soft">Total amount</div>
+              <div className="text-lg font-bold">{formatGHS(totalAmount)}</div>
             </div>
           </div>
           {report.error && <p role="alert" className="px-4 pt-3 text-danger">{report.error}</p>}
           {report.loading || !dataMatchesFilters ? <p className="px-4 py-4 text-sm" role="status">Loading products…</p> : data && (
             <>
               <TableWrap>
-                <thead><tr><Th>Product</Th><Th>Current stock</Th><Th>Items received</Th><Th>Fixed unit price</Th><Th>Calculated total</Th></tr></thead>
+                <thead><tr><Th>Product</Th><Th>Quantity sold</Th><Th>Price</Th><Th>Total amount</Th><Th>Quantity left</Th></tr></thead>
                 <tbody>
                   {receivingRows.map(row => {
-                    const quantity = Number(receivedQuantities[row.productId] ?? 0);
+                    const rawQuantity = soldQuantities[row.productId] ?? "";
+                    const quantity = Number(rawQuantity || 0);
+                    const quantityLeft = Number.isInteger(quantity) ? row.leftNow - quantity : null;
+                    const exceedsAvailable = quantity > Math.max(0, row.leftNow - row.reservedQty);
                     return <tr key={row.productId}>
                       <Td>{row.productName}<div className="text-xs text-ink-soft">{row.categoryName}</div></Td>
-                      <Td>{row.leftNow}</Td>
-                      <Td><input aria-label={`Items received for ${row.productName}`} type="number" min="0" max="1000000" step="1"
-                        className={`${inputCls} !mt-0 max-w-36`} value={receivedQuantities[row.productId] ?? ""}
-                        onChange={event => setReceivedQuantities(current => ({ ...current, [row.productId]: event.target.value }))} /></Td>
-                      <Td>{formatGHS(row.costPrice)}</Td>
-                      <Td className="font-semibold">{Number.isInteger(quantity) && quantity > 0 ? formatGHS(quantity * Number(row.costPrice)) : "—"}</Td>
+                      <Td>
+                        <input aria-label={`Quantity sold for ${row.productName}`} type="number" min="0"
+                          max={Math.max(0, row.leftNow - row.reservedQty)} step="1"
+                          className={`${inputCls} !mt-0 max-w-36 ${exceedsAvailable ? "border-danger" : ""}`}
+                          value={rawQuantity}
+                          onChange={event => setSoldQuantities(current => ({ ...current, [row.productId]: event.target.value }))} />
+                        {exceedsAvailable && <div role="alert" className="mt-1 text-xs text-danger">Exceeds available stock ({Math.max(0, row.leftNow - row.reservedQty)}).</div>}
+                      </Td>
+                      <Td>{formatGHS(row.sellingPrice)}</Td>
+                      <Td className="font-semibold">{Number.isInteger(quantity) && quantity > 0 ? formatGHS(quantity * Number(row.sellingPrice)) : "—"}</Td>
+                      <Td className={`font-semibold ${quantityLeft !== null && quantityLeft < row.reservedQty ? "text-danger" : ""}`}>
+                        {quantityLeft ?? "—"}
+                      </Td>
                     </tr>;
                   })}
                   {receivingRows.length === 0 && <tr><Td className="text-ink-soft">No active products match these filters.</Td><Td /><Td /><Td /><Td /></tr>}
                 </tbody>
               </TableWrap>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-3">
-                <p className="text-xs text-ink-soft">Only the selected branch’s stock changes. Capital tracking is not changed.</p>
+                <p className="text-xs text-ink-soft">Only the selected branch’s stock and stock history change. No sales or payment record is created.</p>
                 <button className="rounded bg-marigold px-4 py-2 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={receiving || !selectedBranch || !receiveItems.length || hasInvalidQuantity}
-                  onClick={saveReceivedStock}>{receiving ? "Saving receipt…" : "Save received goods"}</button>
+                  disabled={recordingSale || !selectedBranch || !soldItems.length || hasInvalidQuantity}
+                  onClick={recordManualSale}>{recordingSale ? "Recording…" : "Record items sold"}</button>
               </div>
             </>
           )}
         </section>
       ) : (
         <p className="mt-5 rounded-lg border border-rule bg-white px-4 py-3 text-sm text-ink-soft">
-          Choose a branch above to enter received quantities and record stock for that branch.
+          Choose a branch above to enter quantities sold and deduct stock for that branch.
         </p>
       )}
 
@@ -254,7 +271,7 @@ export function StockAuditPage() {
             </TableWrap>
           </section>;
         })}
-        <Pager meta={data} onPage={setPage} />
+        <Pager meta={data} onPage={nextPage => { setSoldQuantities({}); setPage(nextPage); }} />
       </>}
     </div>
   );
