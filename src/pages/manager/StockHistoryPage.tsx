@@ -5,8 +5,8 @@ import { useApi } from "../../hooks/useApi";
 import type { Branch, Movement, Paged } from "../../types";
 
 export const MOVEMENT_LABELS: Record<string, string> = {
-  INITIAL_STOCK: "Initial stock", PURCHASE_RECEIVED: "Purchase received", SALE: "Sale", RETURN: "Return", ADJUSTMENT: "Adjustment",
-  TRANSFER_DISPATCHED: "Transfer sent", TRANSFER_RECEIVED: "Transfer received", OTHER: "Other addition",
+  INITIAL_STOCK: "Initial stock added", PURCHASE_RECEIVED: "Purchase received", SALE: "Sale", RETURN: "Return", ADJUSTMENT: "Adjustment",
+  TRANSFER_DISPATCHED: "Transfer sent", TRANSFER_RECEIVED: "Transfer received", OTHER: "Stock added",
 };
 
 export function StockHistoryPage() {

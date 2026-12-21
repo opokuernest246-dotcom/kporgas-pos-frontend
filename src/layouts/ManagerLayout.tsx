@@ -5,6 +5,7 @@ const nav = [
   { to: "/manager", label: "Dashboard", end: true, ready: true },
   { to: "/manager/daily", label: "Daily closing", ready: true },
   { to: "/manager/inventory", label: "Inventory", ready: true },
+  { to: "/manager/stock-history", label: "Stock history", ready: true },
   { to: "/manager/purchases", label: "Sales", ready: true },
   { to: "/manager/products", label: "Products", ready: true },
   { to: "/manager/categories", label: "Descriptions", ready: true },
