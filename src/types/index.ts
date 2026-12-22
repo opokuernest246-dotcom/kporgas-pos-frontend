@@ -122,8 +122,19 @@ export interface FishingEquipmentActivity {
 }
 export interface FishingEquipmentReport {
   period: { from: string; to: string };
-  totals: { quantitySold: number; actualSalesAmount: string; messagesReceived: number; recordCount: number; totalProductValue: string };
+  totals: { quantitySold: number; actualSalesAmount: string; messagesReceived: number; recordCount: number; savedRecordCount?: number; totalProductValue: string };
   breakdown: (FishingEquipmentActivity & { date: string })[];
+  savedRecords?: FishingEquipmentRecord[];
+}
+export interface FishingEquipmentRecordItem {
+  productId: number; productName: string; quantity: number; unitPrice: string; productAmount: string;
+}
+export interface FishingEquipmentRecord {
+  id: number; recordDate: string; reference: string | null; totalAmount: string;
+  createdAt: string; updatedAt: string; items: FishingEquipmentRecordItem[];
+}
+export interface FishingEquipmentCashIn {
+  id: number; cashDate: string; amount: string; createdAt: string;
 }
 export interface ReturnRow {
   id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED";
