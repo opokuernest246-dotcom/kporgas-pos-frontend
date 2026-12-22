@@ -112,6 +112,19 @@ export interface CapitalOperation {
   id: number; branchId: number | null; branchName: string; periodStart: string; periodEnd: string;
   oldCapital: string; cashIn: string; newLoad: string; expenses: string; newCapital: string; actualCapital: string;
 }
+export interface FishingEquipmentProduct {
+  id: number; name: string; unitPrice: string; isActive: boolean; createdAt: string;
+}
+export interface FishingEquipmentActivity {
+  id: number; productId: number; productName?: string; activityDate: string;
+  quantitySold: number | null; unitPrice: string; productAmount: string | null;
+  messagesReceived: number; actualSalesAmount: string | null;
+}
+export interface FishingEquipmentReport {
+  period: { from: string; to: string };
+  totals: { quantitySold: number; actualSalesAmount: string; messagesReceived: number; recordCount: number; totalProductValue: string };
+  breakdown: (FishingEquipmentActivity & { date: string })[];
+}
 export interface ReturnRow {
   id: number; saleId: number; saleNumber: string | null; saleTotal: string; branch: { id: number; name: string }; status: "REQUESTED" | "APPROVED" | "REJECTED";
   requestedBy: string | null; decidedBy: string | null; decisionNote: string | null; requestedAt: string; decidedAt: string | null;
