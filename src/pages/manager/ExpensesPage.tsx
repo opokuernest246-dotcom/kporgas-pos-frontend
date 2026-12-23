@@ -37,6 +37,8 @@ export function ExpensesPage() {
   const [section, setSection] = useState<Section>("catalogue");
   const [productName, setProductName] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
+  const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [equipmentSearch, setEquipmentSearch] = useState("");
   const [productSaving, setProductSaving] = useState(false);
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [editingProductName, setEditingProductName] = useState("");
@@ -298,6 +300,12 @@ export function ExpensesPage() {
   ];
 
   const activeProducts = products.data?.products.filter(product => product.isActive) ?? [];
+  const visibleCatalogueProducts = products.data?.products.filter(product =>
+    product.name.toLowerCase().includes(catalogueSearch.trim().toLowerCase()),
+  ) ?? [];
+  const visibleEquipmentProducts = activeProducts.filter(product =>
+    product.name.toLowerCase().includes(equipmentSearch.trim().toLowerCase()),
+  );
   const newCapitalCents = Math.round(Number(capitalForm.oldCapital || 0) * 100)
     - Math.round(Number(capitalForm.cashIn || 0) * 100)
     - Math.round(Number(capitalForm.expenses || 0) * 100);
@@ -335,12 +343,16 @@ export function ExpensesPage() {
             </form>
           </section>
           <section className="overflow-hidden rounded-2xl border border-rule bg-white shadow-sm">
-            <div className="border-b border-rule p-5"><h2 className="text-lg font-semibold">Registered products</h2></div>
+            <div className="border-b border-rule p-5">
+              <h2 className="text-lg font-semibold">Registered products</h2>
+              <input aria-label="Search fishing equipment products" placeholder="Search products"
+                className={`${inputCls} mt-3`} value={catalogueSearch} onChange={event => setCatalogueSearch(event.target.value)} />
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-paper text-xs uppercase text-ink-soft"><tr><th className="px-4 py-3">Product</th><th className="px-4 py-3 text-right">Unit price</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Action</th></tr></thead>
                 <tbody className="divide-y divide-rule">
-                  {products.data?.products.map(product => (
+                  {visibleCatalogueProducts.map(product => (
                     <tr key={product.id}>
                       {editingProductId === product.id ? (
                         <>
@@ -399,7 +411,9 @@ export function ExpensesPage() {
                       )}
                     </tr>
                   ))}
-                  {products.data?.products.length === 0 && <tr><td colSpan={4} className="px-4 py-10 text-center text-ink-soft">No registered products.</td></tr>}
+                  {visibleCatalogueProducts.length === 0 && <tr><td colSpan={4} className="px-4 py-10 text-center text-ink-soft">
+                    {catalogueSearch.trim() ? "No products match your search." : "No registered products."}
+                  </td></tr>}
                 </tbody>
               </table>
             </div>
@@ -427,8 +441,10 @@ export function ExpensesPage() {
 
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-ink">Registered Products</h3>
+                <input aria-label="Search fishing equipment to add" placeholder="Search products to add"
+                  className={inputCls} value={equipmentSearch} onChange={event => setEquipmentSearch(event.target.value)} />
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {activeProducts.map(product => {
+                  {visibleEquipmentProducts.map(product => {
                     const selected = Object.prototype.hasOwnProperty.call(selectedQuantities, product.id);
                     return (
                       <label key={product.id}
@@ -442,7 +458,9 @@ export function ExpensesPage() {
                       </label>
                     );
                   })}
-                  {activeProducts.length === 0 && <p className="text-sm text-ink-soft">Register and activate products first.</p>}
+                  {visibleEquipmentProducts.length === 0 && <p className="text-sm text-ink-soft">
+                    {activeProducts.length === 0 ? "Register and activate products first." : "No products match your search."}
+                  </p>}
                 </div>
               </div>
 
