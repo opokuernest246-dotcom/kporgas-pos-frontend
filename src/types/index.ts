@@ -122,9 +122,8 @@ export interface FishingEquipmentActivity {
 }
 export interface FishingEquipmentReport {
   period: { from: string; to: string };
-  totals: { quantitySold: number; actualSalesAmount: string; messagesReceived: number; recordCount: number; savedRecordCount?: number; totalProductValue: string };
-  breakdown: (FishingEquipmentActivity & { date: string })[];
-  savedRecords?: FishingEquipmentRecord[];
+  totals: { amountReceived: string };
+  cashIns: FishingEquipmentCashIn[];
 }
 export interface FishingEquipmentRecordItem {
   productId: number; productName: string; quantity: number; unitPrice: string; productAmount: string;

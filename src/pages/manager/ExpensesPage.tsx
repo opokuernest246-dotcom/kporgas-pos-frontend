@@ -746,47 +746,23 @@ export function ExpensesPage() {
           </div>
           {report && (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <TotalCard label="Quantity sold" value={String(report.totals.quantitySold)} />
-                <TotalCard label="Actual sales amount" value={formatGHS(report.totals.actualSalesAmount)} />
-                <TotalCard label="Messages received" value={String(report.totals.messagesReceived)} />
-                <TotalCard label="Daily record count" value={String(report.totals.recordCount)} />
-                <TotalCard label="Saved item record count" value={String(report.totals.savedRecordCount ?? 0)} />
-                <TotalCard label="Overall product valuation" value={formatGHS(report.totals.totalProductValue)} />
+              <div className="rounded-2xl border border-rule bg-white p-5 shadow-sm">
+                <h3 className="text-lg font-semibold">Total Amount Received</h3>
+                <p className="mt-1 text-2xl font-bold text-leaf">{formatGHS(report.totals.amountReceived)}</p>
               </div>
-              {(report.savedRecords?.length ?? 0) > 0 && (
-                <div className="overflow-hidden rounded-2xl border border-rule bg-white shadow-sm">
-                  <div className="border-b border-rule p-5">
-                    <h3 className="text-base font-semibold">Saved Equipment Item Records</h3>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-left text-sm">
-                      <thead className="bg-paper text-xs uppercase text-ink-soft">
-                        <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Reference</th><th className="px-4 py-3">Items</th><th className="px-4 py-3 text-right">Total Amount</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-rule">
-                        {report.savedRecords?.map(record => (
-                          <tr key={record.id}>
-                            <td className="px-4 py-3">{record.recordDate}</td>
-                            <td className="px-4 py-3">{record.reference || "—"}</td>
-                            <td className="px-4 py-3">
-                              {record.items.map(item => `${item.productName}: ${item.quantity} × ${formatGHS(item.unitPrice)} = ${formatGHS(item.productAmount)}`).join("; ")}
-                            </td>
-                            <td className="px-4 py-3 text-right font-bold">{formatGHS(record.totalAmount)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
               <div className="overflow-hidden rounded-2xl border border-rule bg-white shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[850px] text-left text-sm">
-                    <thead className="bg-paper text-xs uppercase text-ink-soft"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Product</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit price</th><th className="px-4 py-3 text-right">Product amount</th><th className="px-4 py-3 text-right">Messages</th><th className="px-4 py-3 text-right">Actual sales</th></tr></thead>
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead className="bg-paper text-xs uppercase text-ink-soft"><tr><th className="px-4 py-3">Date received</th><th className="px-4 py-3">Entered at</th><th className="px-4 py-3 text-right">Amount received</th></tr></thead>
                     <tbody className="divide-y divide-rule">
-                      {report.breakdown.map(row => <tr key={row.id}><td className="px-4 py-3">{row.date}</td><td className="px-4 py-3">{row.productName}</td><td className="px-4 py-3 text-right">{row.quantitySold ?? "—"}</td><td className="px-4 py-3 text-right">{formatGHS(row.unitPrice)}</td><td className="px-4 py-3 text-right">{row.productAmount ? formatGHS(row.productAmount) : "—"}</td><td className="px-4 py-3 text-right">{row.messagesReceived}</td><td className="px-4 py-3 text-right">{row.actualSalesAmount ? formatGHS(row.actualSalesAmount) : "—"}</td></tr>)}
-                      {report.breakdown.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-ink-soft">No saved records in this period.</td></tr>}
+                      {report.cashIns.map(row => (
+                        <tr key={row.id}>
+                          <td className="px-4 py-3">{row.cashDate}</td>
+                          <td className="px-4 py-3 whitespace-nowrap">{new Date(row.createdAt).toLocaleString()}</td>
+                          <td className="px-4 py-3 text-right font-semibold">{formatGHS(row.amount)}</td>
+                        </tr>
+                      ))}
+                      {report.cashIns.length === 0 && <tr><td colSpan={3} className="px-4 py-10 text-center text-ink-soft">No amounts received in this period.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -797,10 +773,6 @@ export function ExpensesPage() {
       )}
     </div>
   );
-}
-
-function TotalCard({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-rule bg-white px-4 py-4"><p className="text-xs text-ink-soft">{label}</p><p className="mt-1 text-xl font-bold text-ink">{value}</p></div>;
 }
 
 function DailyRecords({ activities }: { activities: FishingEquipmentActivity[] }) {
