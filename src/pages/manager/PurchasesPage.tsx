@@ -62,13 +62,9 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   });
   const selectedItems = (products.data?.products ?? [])
     .filter(p => Number(quantities[p.id] ?? 0) > 0)
-    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.costPrice ?? "0" }));
+    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.sellingPrice }));
   const selected = (products.data?.products ?? []).filter(p => Number(quantities[p.id] ?? 0) > 0);
-  const totalAmountSpent = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
-  const potentialProfit = selected.reduce((sum, product) => {
-    const quantity = Number(quantities[product.id] ?? 0);
-    return sum + quantity * (Number(product.sellingPrice) - Number(product.costPrice ?? 0));
-  }, 0);
+  const totalAmount = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
 
   const addOne = (product: Product) => {
     setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
@@ -106,7 +102,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           <div key={product.id} className="grid grid-cols-[minmax(0,1fr)_5rem_7rem_3rem] items-center gap-2 border-t border-rule px-3 py-2 first:border-t-0">
             <div><div className="font-medium">{product.name}</div><div className="text-xs text-ink-soft">{product.category.name}</div></div>
             <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => setQuantities(current => ({ ...current, [product.id]: e.target.value }))} />
-            <div className="text-right"><div className="text-xs text-ink-soft">Fixed cost</div><div className="font-semibold">{formatGHS(product.costPrice ?? "0")}</div></div>
+            <div className="text-right"><div className="text-xs text-ink-soft">Selling price</div><div className="font-semibold">{formatGHS(product.sellingPrice)}</div></div>
             <button type="button" aria-label={`Add ${product.name}`} className={btnPrimary} onClick={() => addOne(product)}>+</button>
           </div>
         ))}
@@ -118,21 +114,18 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           {selected.map(product => {
             const added = Number(quantities[product.id] ?? 0);
             const old = oldByProduct.get(product.id) ?? 0;
-            const cost = Number(product.costPrice ?? 0);
             const sellingPrice = Number(product.sellingPrice);
             return (
-              <div key={product.id} className="grid grid-cols-2 gap-3 border-t border-rule py-2 text-sm first:border-t-0 sm:grid-cols-5">
+              <div key={product.id} className="grid grid-cols-2 gap-3 border-t border-rule py-2 text-sm first:border-t-0 sm:grid-cols-4">
                 <div><div className="text-xs text-ink-soft">Product</div><div className="font-medium">{product.name}</div></div>
                 <div><div className="text-xs text-ink-soft">Stock (+ quantity)</div><div className="text-ink-soft">{old} + {added} = <strong className="text-ink">{old + added}</strong></div></div>
                 <div><div className="text-xs text-ink-soft">Selling price</div><div>{formatGHS(product.sellingPrice)}</div></div>
-                <div><div className="text-xs text-ink-soft">Cost price</div><div>{formatGHS(product.costPrice ?? "0")}</div></div>
-                <div><div className="text-xs text-ink-soft">Potential profit</div><div className="font-semibold">{formatGHS((added * (sellingPrice - cost)).toFixed(2))}</div></div>
+                <div><div className="text-xs text-ink-soft">Total amount</div><div className="font-semibold">{formatGHS((added * sellingPrice).toFixed(2))}</div></div>
               </div>
             );
           })}
           <div className="mt-2 flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-rule pt-2 text-lg font-bold">
-            <span>Total amount spent: {formatGHS(totalAmountSpent.toFixed(2))}</span>
-            <span>Potential profit: {formatGHS(potentialProfit.toFixed(2))}</span>
+            <span>Total Amount: {formatGHS(totalAmount.toFixed(2))}</span>
           </div>
         </div>
       )}
@@ -180,7 +173,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
     if (!product) return;
     if (editLines.some(item => item.productId === product.id)) return toast("This product is already on the purchase.", "error");
     setEditLines(current => [...current, {
-      productId: product.id, productName: product.name, quantity: "1", unitCost: product.costPrice ?? "0",
+      productId: product.id, productName: product.name, quantity: "1", unitCost: product.sellingPrice,
     }]);
     setAddProductId("");
   };
@@ -236,14 +229,14 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             <select aria-label="Product to add to purchase" className={`${inputCls} !mt-0 flex-1`} value={addProductId} onChange={e => setAddProductId(e.target.value)}>
               <option value="">{products.loading ? "Loading products…" : "Add a registered product"}</option>
               {products.data?.products.filter(product => !editLines.some(line => line.productId === product.id)).map(product =>
-                <option key={product.id} value={product.id}>{product.name} · {formatGHS(product.costPrice ?? "0")}</option>)}
+                <option key={product.id} value={product.id}>{product.name} · {formatGHS(product.sellingPrice)}</option>)}
             </select>
             <button type="button" className={btnGhost} disabled={!addProductId} onClick={addEditLine}>+ Add item</button>
           </div>
           {products.error && <p role="alert" className="mt-2 text-sm text-danger">{products.error}</p>}
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th><th /></tr></thead>
+              <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Unit price</th><th>Line total</th><th /></tr></thead>
               <tbody>
                 {editLines.map((line, index) => (
                   <tr key={line.itemId ?? line.productId} className="border-t border-rule">
@@ -262,7 +255,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
           <p className="mt-2 text-xs text-ink-soft">Changes are made here in Purchases and update this purchase’s receiving-branch stock. Reductions or removals are blocked if the stock is reserved or already distributed.</p>
         </> : <>
           <table className="mt-3 w-full text-sm">
-            <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Fixed cost</th><th>Line total</th>{open && <th>Receive now</th>}</tr></thead>
+            <thead><tr className="text-left"><th className="py-1">Product</th><th>Qty</th><th>Unit price</th><th>Line total</th>{open && <th>Receive now</th>}</tr></thead>
             <tbody>
               {p.items.map(i => {
                 const left = i.quantityOrdered - i.quantityReceived;
