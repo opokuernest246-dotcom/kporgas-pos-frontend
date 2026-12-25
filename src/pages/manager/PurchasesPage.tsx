@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmDialog, Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { PageHeader, Pager, btnGhost, btnPrimary, inputCls } from "../../components/ui";
@@ -62,6 +62,14 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [quickProduct, setQuickProduct] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
+
   const visibleProducts = products.data?.products ?? [];
   const oldByProduct = new Map<number, number>();
   companyStock.data?.items.forEach(item => {
@@ -112,76 +120,90 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     setBusy(false);
   };
   return (
-    <Modal title="Add stock / purchase" onClose={onClose}>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <label className="text-sm">Purchase date<input type="date" className={inputCls} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} /></label>
-        <label className="text-sm">Invoice reference<input className={inputCls} value={invoiceRef} onChange={e => setInvoiceRef(e.target.value)} /></label>
-      </div>
-      <div className="mt-4 flex items-center gap-2">
-        <input aria-label="Search registered products" placeholder="Search registered products" className={`${inputCls} !mt-0 flex-1`} value={search} onChange={e => setSearch(e.target.value)} />
-        <button type="button" className={btnPrimary} onClick={() => setQuickProduct(true)}>+ New product</button>
-      </div>
-      <div className="mt-3">
-        <h3 className="mb-2 text-sm font-semibold">Select products</h3>
-        <div className="grid max-h-[16rem] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map(product => (
-            <label key={product.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm ${selectedProducts[product.id] ? "border-leaf bg-leaf/5" : "border-rule bg-white"}`}>
-              <input type="checkbox" checked={Boolean(selectedProducts[product.id])}
-                onChange={event => toggleProduct(product, event.target.checked)} />
-              <span className="min-w-0">
-                <span className="block font-medium">{product.name}</span>
-                <span className="block text-xs text-ink-soft">{product.category.name} · {formatGHS(product.sellingPrice)}</span>
-              </span>
-            </label>
-          ))}
-          {visibleProducts.length === 0 && <p className="text-sm text-ink-soft">No registered products match.</p>}
-        </div>
-      </div>
-      {selected.length > 0 && (
-        <div className="mt-4 overflow-hidden rounded-xl border border-rule">
-          <div className="border-b border-rule bg-paper px-4 py-3 font-semibold">Selected products — enter quantities</div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-paper text-xs uppercase text-ink-soft">
-                <tr><th className="px-4 py-3">Product</th><th className="px-4 py-3 text-right">Stock</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit price</th><th className="px-4 py-3 text-right">Total price</th><th /></tr>
-              </thead>
-              <tbody className="divide-y divide-rule">
-                {selected.map(product => {
-                  const added = Number(quantities[product.id] ?? 0);
-                  const old = oldByProduct.get(product.id) ?? 0;
-                  const sellingPrice = Number(product.sellingPrice);
-                  return (
-                    <tr key={product.id}>
-                      <td className="px-4 py-3 font-medium">{product.name}</td>
-                      <td className="px-4 py-3 text-right">{old}</td>
-                      <td className="px-4 py-3 text-right">
-                        <input aria-label={`Quantity for ${product.name}`} type="number" min="1" step="1"
-                          className={`${inputCls} !mt-0 ml-auto w-24 text-right`} value={quantities[product.id] ?? ""}
-                          onChange={event => setQuantities(current => ({ ...current, [product.id]: event.target.value }))} />
-                      </td>
-                      <td className="px-4 py-3 text-right">{formatGHS(product.sellingPrice)}</td>
-                      <td className="px-4 py-3 text-right font-semibold">{formatGHS((added * sellingPrice).toFixed(2))}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" aria-label={`Remove ${product.name}`} className={btnGhost}
-                          onClick={() => toggleProduct(product, false)}>Remove</button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/60 p-2 sm:p-5" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Add stock / purchase" onMouseDown={event => event.stopPropagation()}
+        className="flex max-h-[96vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-rule px-5 py-4 sm:px-7">
+          <div>
+            <h2 className="text-xl font-semibold">Add stock / purchase</h2>
+            <p className="mt-1 text-sm text-ink-soft">Select products, then enter the quantities to add.</p>
           </div>
-          <div className="border-t border-rule px-4 py-3 text-right text-lg font-bold">
-            Total Amount: {formatGHS(totalAmount.toFixed(2))}
-          </div>
+          <button type="button" className={btnGhost} onClick={onClose}>Close</button>
         </div>
-      )}
-      {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="overflow-y-auto px-5 py-4 sm:px-7">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">Purchase date<input type="date" className={inputCls} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} /></label>
+            <label className="text-sm">Invoice reference<input className={inputCls} value={invoiceRef} onChange={e => setInvoiceRef(e.target.value)} /></label>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <input aria-label="Search registered products" placeholder="Search registered products" className={`${inputCls} !mt-0 min-w-[12rem] flex-1`} value={search} onChange={e => setSearch(e.target.value)} />
+            <button type="button" className={btnPrimary} onClick={() => setQuickProduct(true)}>+ New product</button>
+          </div>
+          {products.error && <p role="alert" className="mt-3 text-sm text-danger">{products.error}</p>}
+          <div className="mt-5">
+            <h3 className="mb-2 text-sm font-semibold">Select products</h3>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleProducts.map(product => (
+                <label key={product.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm ${selectedProducts[product.id] ? "border-leaf bg-leaf/5" : "border-rule bg-white"}`}>
+                  <input type="checkbox" checked={Boolean(selectedProducts[product.id])}
+                    onChange={event => toggleProduct(product, event.target.checked)} />
+                  <span className="min-w-0">
+                    <span className="block font-medium">{product.name}</span>
+                    <span className="block text-xs text-ink-soft">{product.category.name} · {formatGHS(product.sellingPrice)}</span>
+                  </span>
+                </label>
+              ))}
+              {products.loading && <p role="status" className="text-sm text-ink-soft">Loading products…</p>}
+              {!products.loading && visibleProducts.length === 0 && <p className="text-sm text-ink-soft">No registered products match.</p>}
+            </div>
+          </div>
+          {selected.length > 0 && (
+            <div className="mt-5 overflow-hidden rounded-xl border border-rule">
+              <div className="border-b border-rule bg-paper px-4 py-3 font-semibold">Selected products — enter quantities</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-paper text-xs uppercase text-ink-soft">
+                    <tr><th className="px-4 py-3">Product</th><th className="px-4 py-3 text-right">Stock</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit price</th><th className="px-4 py-3 text-right">Total price</th><th /></tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {selected.map(product => {
+                      const added = Number(quantities[product.id] ?? 0);
+                      const old = oldByProduct.get(product.id) ?? 0;
+                      const sellingPrice = Number(product.sellingPrice);
+                      return (
+                        <tr key={product.id}>
+                          <td className="px-4 py-3 font-medium">{product.name}</td>
+                          <td className="px-4 py-3 text-right">{old}</td>
+                          <td className="px-4 py-3 text-right">
+                            <input aria-label={`Quantity for ${product.name}`} type="number" min="1" step="1"
+                              className={`${inputCls} !mt-0 ml-auto w-24 text-right`} value={quantities[product.id] ?? ""}
+                              onChange={event => setQuantities(current => ({ ...current, [product.id]: event.target.value }))} />
+                          </td>
+                          <td className="px-4 py-3 text-right">{formatGHS(product.sellingPrice)}</td>
+                          <td className="px-4 py-3 text-right font-semibold">{formatGHS((added * sellingPrice).toFixed(2))}</td>
+                          <td className="px-4 py-3 text-right">
+                            <button type="button" aria-label={`Remove ${product.name}`} className={btnGhost}
+                              onClick={() => toggleProduct(product, false)}>Remove</button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-rule px-4 py-3 text-right text-lg font-bold">
+                Total Amount: {formatGHS(totalAmount.toFixed(2))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-rule px-5 py-4 sm:px-7">
           <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
           <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save & add stock"}</button>
         </div>
-    </Modal>
+      </div>
+      {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
+    </div>
   );
 }
 
