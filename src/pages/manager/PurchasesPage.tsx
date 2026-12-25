@@ -3,6 +3,7 @@ import { ConfirmDialog, Modal } from "../../components/Modal";
 import { useToast } from "../../components/Toast";
 import { PageHeader, Pager, btnGhost, btnPrimary, inputCls } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
+import { useDebounce } from "../../hooks/useDebounce";
 import { api, errorMessage } from "../../services/api";
 import type { Category, Paged, Product, Purchase, StockItem } from "../../types";
 import { formatGHS } from "../../utils/format";
@@ -46,16 +47,21 @@ function QuickProductModal({ categories, onClose, onSaved }: { categories: Categ
 function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const categories = useApi<{ categories: Category[] }>("/categories");
-  const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 250);
+  const products = useApi<{ products: Product[] }>("/products", {
+    status: "all",
+    search: debouncedSearch.trim() || undefined,
+    pageSize: 100,
+  });
   const companyStock = useApi<{ items: StockItem[] } & Paged>("/inventory", { status: "all", pageSize: 100 });
   const [invoiceRef, setInvoiceRef] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [search, setSearch] = useState("");
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [quickProduct, setQuickProduct] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const visibleProducts = products.data?.products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())) ?? [];
+  const visibleProducts = products.data?.products ?? [];
   const oldByProduct = new Map<number, number>();
   companyStock.data?.items.forEach(item => {
     oldByProduct.set(item.productId, (oldByProduct.get(item.productId) ?? 0) + item.quantity);
@@ -143,7 +149,13 @@ type PurchaseEditLine = { itemId?: number; productId: number; productName: strin
 function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
   const { data, reload } = useApi<{ purchase: Purchase }>(`/purchases/${id}`);
-  const products = useApi<{ products: Product[] }>("/products", { status: "active", pageSize: 100 });
+  const [addProductSearch, setAddProductSearch] = useState("");
+  const debouncedAddProductSearch = useDebounce(addProductSearch, 250);
+  const products = useApi<{ products: Product[] }>("/products", {
+    status: "all",
+    search: debouncedAddProductSearch.trim() || undefined,
+    pageSize: 100,
+  });
   const [qty, setQty] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -226,6 +238,9 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             <label className="text-sm">Invoice reference<input className={inputCls} value={editInvoiceRef} onChange={e => setEditInvoiceRef(e.target.value)} /></label>
           </div>
           <div className="mt-4 flex gap-2">
+            <input aria-label="Search products to add" placeholder="Search products"
+              className={`${inputCls} !mt-0 flex-1`} value={addProductSearch}
+              onChange={e => setAddProductSearch(e.target.value)} />
             <select aria-label="Product to add to purchase" className={`${inputCls} !mt-0 flex-1`} value={addProductId} onChange={e => setAddProductId(e.target.value)}>
               <option value="">{products.loading ? "Loading products…" : "Add a registered product"}</option>
               {products.data?.products.filter(product => !editLines.some(line => line.productId === product.id)).map(product =>
