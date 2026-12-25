@@ -67,18 +67,25 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   companyStock.data?.items.forEach(item => {
     oldByProduct.set(item.productId, (oldByProduct.get(item.productId) ?? 0) + item.quantity);
   });
-  const selected = Object.entries(quantities).flatMap(([id, quantity]) => {
-    const product = selectedProducts[Number(id)];
-    return product && Number(quantity) > 0 ? [product] : [];
-  });
+  const selected = Object.values(selectedProducts);
   const selectedItems = selected.map(product => ({
-    productId: product.id, quantity: Number(quantities[product.id]), unitCost: product.sellingPrice,
+    productId: product.id, quantity: Number(quantities[product.id] ?? 0), unitCost: product.sellingPrice,
   }));
   const totalAmount = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
 
-  const addOne = (product: Product) => {
-    setSelectedProducts(current => ({ ...current, [product.id]: product }));
-    setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
+  const toggleProduct = (product: Product, checked: boolean) => {
+    setSelectedProducts(current => {
+      const next = { ...current };
+      if (checked) next[product.id] = product;
+      else delete next[product.id];
+      return next;
+    });
+    setQuantities(current => {
+      const next = { ...current };
+      if (checked) next[product.id] = next[product.id] ?? "1";
+      else delete next[product.id];
+      return next;
+    });
   };
 
   const submit = async () => {
@@ -114,38 +121,58 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         <input aria-label="Search registered products" placeholder="Search registered products" className={`${inputCls} !mt-0 flex-1`} value={search} onChange={e => setSearch(e.target.value)} />
         <button type="button" className={btnPrimary} onClick={() => setQuickProduct(true)}>+ New product</button>
       </div>
-      <div className="mt-3 max-h-[22rem] overflow-y-auto border border-rule">
-        {visibleProducts.map(product => (
-          <div key={product.id} className="grid grid-cols-[minmax(0,1fr)_5rem_7rem_3rem] items-center gap-2 border-t border-rule px-3 py-2 first:border-t-0">
-            <div><div className="font-medium">{product.name}</div><div className="text-xs text-ink-soft">{product.category.name}</div></div>
-            <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => {
-              setSelectedProducts(current => ({ ...current, [product.id]: product }));
-              setQuantities(current => ({ ...current, [product.id]: e.target.value }));
-            }} />
-            <div className="text-right"><div className="text-xs text-ink-soft">Selling price</div><div className="font-semibold">{formatGHS(product.sellingPrice)}</div></div>
-            <button type="button" aria-label={`Add ${product.name}`} className={btnPrimary} onClick={() => addOne(product)}>+</button>
-          </div>
-        ))}
-        {visibleProducts.length === 0 && <p className="px-3 py-4 text-sm text-ink-soft">No registered products match.</p>}
+      <div className="mt-3">
+        <h3 className="mb-2 text-sm font-semibold">Select products</h3>
+        <div className="grid max-h-[16rem] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+          {visibleProducts.map(product => (
+            <label key={product.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm ${selectedProducts[product.id] ? "border-leaf bg-leaf/5" : "border-rule bg-white"}`}>
+              <input type="checkbox" checked={Boolean(selectedProducts[product.id])}
+                onChange={event => toggleProduct(product, event.target.checked)} />
+              <span className="min-w-0">
+                <span className="block font-medium">{product.name}</span>
+                <span className="block text-xs text-ink-soft">{product.category.name} · {formatGHS(product.sellingPrice)}</span>
+              </span>
+            </label>
+          ))}
+          {visibleProducts.length === 0 && <p className="text-sm text-ink-soft">No registered products match.</p>}
+        </div>
       </div>
       {selected.length > 0 && (
-        <div className="mt-3 rounded border border-rule bg-paper p-3">
-          <div className="mb-2 font-semibold">Stock summary</div>
-          {selected.map(product => {
-            const added = Number(quantities[product.id] ?? 0);
-            const old = oldByProduct.get(product.id) ?? 0;
-            const sellingPrice = Number(product.sellingPrice);
-            return (
-              <div key={product.id} className="grid grid-cols-2 gap-3 border-t border-rule py-2 text-sm first:border-t-0 sm:grid-cols-4">
-                <div><div className="text-xs text-ink-soft">Product</div><div className="font-medium">{product.name}</div></div>
-                <div><div className="text-xs text-ink-soft">Stock (+ quantity)</div><div className="text-ink-soft">{old} + {added} = <strong className="text-ink">{old + added}</strong></div></div>
-                <div><div className="text-xs text-ink-soft">Selling price</div><div>{formatGHS(product.sellingPrice)}</div></div>
-                <div><div className="text-xs text-ink-soft">Total amount</div><div className="font-semibold">{formatGHS((added * sellingPrice).toFixed(2))}</div></div>
-              </div>
-            );
-          })}
-          <div className="mt-2 flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-rule pt-2 text-lg font-bold">
-            <span>Total Amount: {formatGHS(totalAmount.toFixed(2))}</span>
+        <div className="mt-4 overflow-hidden rounded-xl border border-rule">
+          <div className="border-b border-rule bg-paper px-4 py-3 font-semibold">Selected products — enter quantities</div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-paper text-xs uppercase text-ink-soft">
+                <tr><th className="px-4 py-3">Product</th><th className="px-4 py-3 text-right">Stock</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Unit price</th><th className="px-4 py-3 text-right">Total price</th><th /></tr>
+              </thead>
+              <tbody className="divide-y divide-rule">
+                {selected.map(product => {
+                  const added = Number(quantities[product.id] ?? 0);
+                  const old = oldByProduct.get(product.id) ?? 0;
+                  const sellingPrice = Number(product.sellingPrice);
+                  return (
+                    <tr key={product.id}>
+                      <td className="px-4 py-3 font-medium">{product.name}</td>
+                      <td className="px-4 py-3 text-right">{old}</td>
+                      <td className="px-4 py-3 text-right">
+                        <input aria-label={`Quantity for ${product.name}`} type="number" min="1" step="1"
+                          className={`${inputCls} !mt-0 ml-auto w-24 text-right`} value={quantities[product.id] ?? ""}
+                          onChange={event => setQuantities(current => ({ ...current, [product.id]: event.target.value }))} />
+                      </td>
+                      <td className="px-4 py-3 text-right">{formatGHS(product.sellingPrice)}</td>
+                      <td className="px-4 py-3 text-right font-semibold">{formatGHS((added * sellingPrice).toFixed(2))}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" aria-label={`Remove ${product.name}`} className={btnGhost}
+                          onClick={() => toggleProduct(product, false)}>Remove</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-rule px-4 py-3 text-right text-lg font-bold">
+            Total Amount: {formatGHS(totalAmount.toFixed(2))}
           </div>
         </div>
       )}
