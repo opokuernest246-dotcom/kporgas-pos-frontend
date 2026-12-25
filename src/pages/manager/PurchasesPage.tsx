@@ -58,6 +58,7 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [invoiceRef, setInvoiceRef] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
   const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [selectedProducts, setSelectedProducts] = useState<Record<number, Product>>({});
   const [quickProduct, setQuickProduct] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -66,13 +67,17 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   companyStock.data?.items.forEach(item => {
     oldByProduct.set(item.productId, (oldByProduct.get(item.productId) ?? 0) + item.quantity);
   });
-  const selectedItems = (products.data?.products ?? [])
-    .filter(p => Number(quantities[p.id] ?? 0) > 0)
-    .map(p => ({ productId: p.id, quantity: Number(quantities[p.id]), unitCost: p.sellingPrice }));
-  const selected = (products.data?.products ?? []).filter(p => Number(quantities[p.id] ?? 0) > 0);
+  const selected = Object.entries(quantities).flatMap(([id, quantity]) => {
+    const product = selectedProducts[Number(id)];
+    return product && Number(quantity) > 0 ? [product] : [];
+  });
+  const selectedItems = selected.map(product => ({
+    productId: product.id, quantity: Number(quantities[product.id]), unitCost: product.sellingPrice,
+  }));
   const totalAmount = selectedItems.reduce((sum, item) => sum + item.quantity * Number(item.unitCost), 0);
 
   const addOne = (product: Product) => {
+    setSelectedProducts(current => ({ ...current, [product.id]: product }));
     setQuantities(current => ({ ...current, [product.id]: String((Number(current[product.id] ?? 0) + 1)) }));
   };
 
@@ -86,9 +91,15 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       const response = await api.post<{ purchase: Purchase }>("/purchases", {
         invoiceRef: invoiceRef || undefined, purchaseDate, items: selectedItems,
       });
-      await api.post(`/purchases/${response.data.purchase.id}/receive`, {
-        items: response.data.purchase.items.map(i => ({ itemId: i.id, quantity: i.quantityOrdered })),
-      });
+      try {
+        await api.post(`/purchases/${response.data.purchase.id}/receive`, {
+          items: response.data.purchase.items.map(i => ({ itemId: i.id, quantity: i.quantityOrdered })),
+        });
+      } catch (e) {
+        toast(`Purchase #${response.data.purchase.id} was saved, but stock could not be added: ${errorMessage(e)}`, "error");
+        onSaved();
+        return;
+      }
       toast("Purchase saved and stock added to the company."); onSaved();
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
@@ -107,7 +118,10 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         {visibleProducts.map(product => (
           <div key={product.id} className="grid grid-cols-[minmax(0,1fr)_5rem_7rem_3rem] items-center gap-2 border-t border-rule px-3 py-2 first:border-t-0">
             <div><div className="font-medium">{product.name}</div><div className="text-xs text-ink-soft">{product.category.name}</div></div>
-            <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => setQuantities(current => ({ ...current, [product.id]: e.target.value }))} />
+            <input aria-label={`Quantity for ${product.name}`} inputMode="numeric" placeholder="Qty" className={inputCls} value={quantities[product.id] ?? ""} onChange={e => {
+              setSelectedProducts(current => ({ ...current, [product.id]: product }));
+              setQuantities(current => ({ ...current, [product.id]: e.target.value }));
+            }} />
             <div className="text-right"><div className="text-xs text-ink-soft">Selling price</div><div className="font-semibold">{formatGHS(product.sellingPrice)}</div></div>
             <button type="button" aria-label={`Add ${product.name}`} className={btnPrimary} onClick={() => addOne(product)}>+</button>
           </div>
