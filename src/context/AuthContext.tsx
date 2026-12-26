@@ -21,6 +21,7 @@ interface AuthState {
 }
 
 const Ctx = createContext<AuthState | null>(null);
+const AUTH_CACHE_KEY = "kporgas-cached-user";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -30,8 +31,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const r = await api.get<{ user: AuthUser }>("/auth/me");
       setUser(r.data.user);
+      try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(r.data.user)); } catch {}
       return r.data.user;
     } catch {
+      try {
+        const cached = localStorage.getItem(AUTH_CACHE_KEY);
+        if (cached) {
+          const cachedUser = JSON.parse(cached) as AuthUser;
+          setUser(cachedUser);
+          return cachedUser;
+        }
+      } catch {}
       setUser(null);
       return null;
     }
@@ -40,18 +50,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-
-    api
-      .get<{ user: AuthUser }>("/auth/me")
-      .then((r) => {
-        if (active) setUser(r.data.user);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
-      .finally(() => {
+    const restoreUser = async () => {
+      try {
+        const r = await api.get<{ user: AuthUser }>("/auth/me");
+        if (active) {
+          setUser(r.data.user);
+          try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(r.data.user)); } catch {}
+        }
+      } catch {
+        if (active) {
+          try {
+            const cached = localStorage.getItem(AUTH_CACHE_KEY);
+            if (cached) setUser(JSON.parse(cached) as AuthUser);
+            else setUser(null);
+          } catch {
+            setUser(null);
+          }
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    void restoreUser();
 
     return () => {
       active = false;
@@ -61,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const r = await api.post<{ user: AuthUser }>("/auth/login", { email, password });
     setUser(r.data.user);
+    try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(r.data.user)); } catch {}
     return r.data.user;
   }, []);
 
@@ -68,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post("/auth/logout");
     } finally {
+      try { localStorage.removeItem(AUTH_CACHE_KEY); } catch {}
       setUser(null);
     }
   }, []);

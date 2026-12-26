@@ -40,6 +40,7 @@ export const addStockSchema = z.object({
   quantity: positive,
 });
 export const adjustSchema = z.object({
+  branchId: z.string().min(1, "Choose a branch."),
   newQuantity: whole("Enter the counted quantity."),
 });
 export const purchaseSchema = z.object({

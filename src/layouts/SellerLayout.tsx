@@ -16,10 +16,7 @@ export function SellerLayout() {
           </div>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden font-medium text-ink sm:inline">{user?.name}</span>
-            <button
-              onClick={logout}
-              className="rounded-lg border border-rule px-3 py-2 font-medium text-leaf transition hover:border-leaf hover:bg-leaf/5"
-            >
+            <button onClick={logout} className="rounded-lg border border-rule px-3 py-2 font-medium text-leaf transition hover:border-leaf hover:bg-leaf/5">
               Sign out
             </button>
           </div>

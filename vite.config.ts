@@ -7,6 +7,29 @@ export default defineConfig({
      react(), VitePWA({
        registerType: "autoUpdate",
         includeAssets: ["favicon.ico"], 
+          workbox: {
+            navigateFallback: "/index.html",
+            runtimeCaching: [
+              {
+                urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/products"),
+                handler: "NetworkFirst",
+                options: {
+                  cacheName: "kporgas-seller-products",
+                  networkTimeoutSeconds: 4,
+                  expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
+                },
+              },
+              {
+                urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/auth/me"),
+                handler: "NetworkFirst",
+                options: {
+                  cacheName: "kporgas-auth",
+                  networkTimeoutSeconds: 4,
+                  expiration: { maxEntries: 5, maxAgeSeconds: 24 * 60 * 60 },
+                },
+              },
+            ],
+          },
         manifest: {
             id: "/",
            name: "KPORGAS POS",

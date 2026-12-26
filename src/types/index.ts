@@ -46,6 +46,17 @@ export interface StockItem {
   receivedQty?: number; soldQty?: number;
   reservedQty?: number; damagedQty?: number; costPrice?: string; stockValue?: string; isActive?: boolean; // Manager only
 }
+export interface CompanyStockItem {
+  productId: number; productName: string; categoryName: string; quantity: number; damagedQty: number;
+  minStockLevel: number; state: StockState; sellingPrice: string; stockValue: string; isActive: boolean;
+  branchQuantity: number; branchReservedQty: number; branchDamagedQty: number;
+  branches: { id: number; branchId: number; branchName: string; quantity: number; reservedQty: number; damagedQty: number }[];
+}
+export interface StockDistribution {
+  id: number; transferId: number; reference: string | null; status: string; dispatchedAt: string | null;
+  productId: number; productName: string; fromBranchName: string; toBranchId: number; toBranchName: string;
+  quantity: number; receivedQty: number;
+}
 export interface InventorySummary {
   total: { units: number; damaged: number; value: string; sellingValue: string; profit: string; outOfStock: number; lowStock: number;
     inTransitUnits: number; inTransitValue: string; companyUnits: number; companyValue: string; companySellingValue: string; companyProfit: string };
