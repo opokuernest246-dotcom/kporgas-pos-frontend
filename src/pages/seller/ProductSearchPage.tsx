@@ -1,15 +1,31 @@
 import { useEffect, useState } from "react";
 import { inputCls } from "../../components/ui";
-import { useApi } from "../../hooks/useApi";
+import { api, errorMessage } from "../../services/api";
 import { useDebounce } from "../../hooks/useDebounce";
 import type { Paged, Product } from "../../types";
 import { formatGHS } from "../../utils/format";
 
+const CATALOGUE_CACHE_KEY = "kporgas-seller-product-catalogue";
+const PAGE_SIZE = 100;
+
+function readCachedCatalogue(): Product[] | null {
+  try {
+    const cached = localStorage.getItem(CATALOGUE_CACHE_KEY);
+    if (!cached) return null;
+    const products: unknown = JSON.parse(cached);
+    return Array.isArray(products) ? products as Product[] : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ProductSearchPage() {
   const [search, setSearch] = useState("");
   const [offline, setOffline] = useState(!navigator.onLine);
+  const [catalogue, setCatalogue] = useState<Product[] | null>(readCachedCatalogue);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const q = useDebounce(search, 250);
-  const { data, error, loading } = useApi<{ products: Product[] } & Paged>("/products", { pageSize: 100 });
 
   useEffect(() => {
     const goOffline = () => setOffline(true);
@@ -22,8 +38,49 @@ export function ProductSearchPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (offline) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(catalogue === null);
+    setError(null);
+
+    const loadCatalogue = async () => {
+      try {
+        const firstPage = await api.get<{ products: Product[] } & Paged>("/products", {
+          params: { page: 1, pageSize: PAGE_SIZE },
+        });
+        const allProducts = [...firstPage.data.products];
+        for (let page = 2; page <= firstPage.data.totalPages; page += 1) {
+          const result = await api.get<{ products: Product[] } & Paged>("/products", {
+            params: { page, pageSize: PAGE_SIZE },
+          });
+          allProducts.push(...result.data.products);
+        }
+
+        if (!active) return;
+        setCatalogue(allProducts);
+        try {
+          localStorage.setItem(CATALOGUE_CACHE_KEY, JSON.stringify(allProducts));
+        } catch {
+          setError("All products loaded, but this device could not save the full catalogue for offline use.");
+        }
+      } catch (e) {
+        if (active && catalogue === null) setError(errorMessage(e));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadCatalogue();
+    return () => { active = false; };
+  }, [offline]);
+
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visibleProducts = (data?.products ?? []).filter(product =>
+  const visibleProducts = (catalogue ?? []).filter(product =>
     terms.every(term => product.name.toLowerCase().includes(term)),
   );
   return (
@@ -34,7 +91,7 @@ export function ProductSearchPage() {
             <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-leaf">KPORGAS catalogue</p>
             <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">Product prices</h1>
           </div>
-          {data && (
+          {catalogue !== null && (
             <p className="text-sm text-ink-soft">
               <span className="font-semibold text-ink">{visibleProducts.length}</span> {visibleProducts.length === 1 ? "product" : "products"}
             </p>
@@ -57,7 +114,9 @@ export function ProductSearchPage() {
       </section>
       {offline && (
         <p role="status" className="mt-3 rounded-xl border border-marigold/30 bg-marigold/10 px-4 py-3 text-sm text-ink">
-          Offline mode — showing the most recently saved product prices.
+          {catalogue === null
+            ? "No saved product catalogue is available. Connect online and open Product prices once to save all products for offline use."
+            : `Offline mode — showing all ${catalogue.length} saved product prices.`}
         </p>
       )}
 
@@ -92,7 +151,7 @@ export function ProductSearchPage() {
           </div>
         )}
 
-        {!loading && data && visibleProducts.length === 0 && (
+        {!loading && catalogue !== null && visibleProducts.length === 0 && (
           <div className="rounded-2xl border border-dashed border-rule bg-white px-6 py-14 text-center">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-paper text-ink-soft">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6"><path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.25-2.25L21 21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>

@@ -61,14 +61,15 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [selectedProducts, setSelectedProducts] = useState<Record<number, Product>>({});
   const [quickProduct, setQuickProduct] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<Purchase | null>(null);
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") receipt ? onSaved() : onClose();
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [onClose]);
+  }, [onClose, onSaved, receipt]);
 
   const visibleProducts = products.data?.products ?? [];
   const oldByProduct = new Map<number, number>();
@@ -107,30 +108,94 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         invoiceRef: invoiceRef || undefined, purchaseDate, items: selectedItems,
       });
       try {
-        await api.post(`/purchases/${response.data.purchase.id}/receive`, {
+        const received = await api.post<{ purchase: Purchase }>(`/purchases/${response.data.purchase.id}/receive`, {
           items: response.data.purchase.items.map(i => ({ itemId: i.id, quantity: i.quantityOrdered })),
         });
+        setReceipt(received.data.purchase);
       } catch (e) {
         toast(`Purchase #${response.data.purchase.id} was saved, but stock could not be added: ${errorMessage(e)}`, "error");
         onSaved();
         return;
       }
-      toast("Purchase saved and stock added to the company."); onSaved();
+      toast("Purchase saved and stock added to the company.");
     } catch (e) { toast(errorMessage(e), "error"); }
     setBusy(false);
   };
+  const shareReceipt = async () => {
+    if (!receipt) return;
+    const lines = receipt.items.map(item =>
+      `${item.productName} x ${item.quantityReceived} @ ${formatGHS(item.unitCost)} = ${formatGHS((item.quantityReceived * Number(item.unitCost)).toFixed(2))}`,
+    );
+    const text = [
+      "KPORGAS POS - Stock Purchase Receipt",
+      `Receipt: PUR-${String(receipt.id).padStart(6, "0")}`,
+      `Date: ${receipt.purchaseDate}`,
+      `Invoice: ${receipt.invoiceRef || "—"}`,
+      "",
+      ...lines,
+      "",
+      `Total: ${formatGHS(receipt.totalCost)}`,
+      "Stock received into company inventory.",
+    ].join("\n");
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Stock purchase receipt", text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        toast("Receipt copied. You can paste it into a message.");
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast("Unable to share the receipt on this device.", "error");
+    }
+  };
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/60 p-2 sm:p-5" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/60 p-2 sm:p-5" onMouseDown={() => receipt ? onSaved() : onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Add stock / purchase" onMouseDown={event => event.stopPropagation()}
         className="flex max-h-[96vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-rule px-5 py-4 sm:px-7">
           <div>
-            <h2 className="text-xl font-semibold">Add stock / purchase</h2>
-            <p className="mt-1 text-sm text-ink-soft">Select products, then enter the quantities to add.</p>
+            <h2 className="text-xl font-semibold">{receipt ? "Stock purchase receipt" : "Add stock / purchase"}</h2>
+            <p className="mt-1 text-sm text-ink-soft">{receipt ? "Stock was added to company inventory. Share this receipt if needed." : "Select products, then enter the quantities to add."}</p>
           </div>
-          <button type="button" className={btnGhost} onClick={onClose}>Close</button>
+          <button type="button" className={btnGhost} onClick={() => receipt ? onSaved() : onClose()}>Close</button>
         </div>
-        <div className="overflow-y-auto px-5 py-4 sm:px-7">
+        {receipt ? (
+          <div className="overflow-y-auto px-5 py-4 sm:px-7">
+            <div className="mx-auto max-w-3xl rounded-xl border border-rule bg-white">
+              <div className="border-b border-rule bg-paper px-5 py-4">
+                <h3 className="text-lg font-bold">KPORGAS POS · Purchase receipt</h3>
+                <p className="mt-1 text-sm text-ink-soft">Receipt PUR-{String(receipt.id).padStart(6, "0")}</p>
+              </div>
+              <div className="grid gap-2 border-b border-rule px-5 py-4 text-sm sm:grid-cols-2">
+                <p><span className="text-ink-soft">Date:</span> {receipt.purchaseDate}</p>
+                <p><span className="text-ink-soft">Invoice reference:</span> {receipt.invoiceRef || "—"}</p>
+                <p><span className="text-ink-soft">Receiving location:</span> Company Goods</p>
+                <p><span className="text-ink-soft">Status:</span> Stock received</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-paper text-xs uppercase text-ink-soft">
+                    <tr><th className="px-5 py-3">Product</th><th className="px-5 py-3 text-right">Quantity</th><th className="px-5 py-3 text-right">Unit price</th><th className="px-5 py-3 text-right">Line total</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {receipt.items.map(item => (
+                      <tr key={item.id}>
+                        <td className="px-5 py-3 font-medium">{item.productName}</td>
+                        <td className="px-5 py-3 text-right">{item.quantityReceived}</td>
+                        <td className="px-5 py-3 text-right">{formatGHS(item.unitCost)}</td>
+                        <td className="px-5 py-3 text-right">{formatGHS((item.quantityReceived * Number(item.unitCost)).toFixed(2))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-rule px-5 py-4 text-right text-lg font-bold">Total: {formatGHS(receipt.totalCost)}</div>
+            </div>
+          </div>
+        ) : <div className="overflow-y-auto px-5 py-4 sm:px-7">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">Purchase date<input type="date" className={inputCls} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} /></label>
             <label className="text-sm">Invoice reference<input className={inputCls} value={invoiceRef} onChange={e => setInvoiceRef(e.target.value)} /></label>
@@ -197,9 +262,15 @@ function NewPurchase({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             </div>
           )}
         </div>
+        }
         <div className="flex justify-end gap-2 border-t border-rule px-5 py-4 sm:px-7">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save & add stock"}</button>
+          {receipt ? <>
+            <button type="button" className={btnGhost} onClick={() => onSaved()}>Done</button>
+            <button type="button" className={btnPrimary} onClick={shareReceipt}>Share receipt</button>
+          </> : <>
+            <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+            <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save & add stock"}</button>
+          </>}
         </div>
       </div>
       {quickProduct && <QuickProductModal categories={categories.data?.categories ?? []} onClose={() => setQuickProduct(false)} onSaved={() => { setQuickProduct(false); products.reload(); }} />}
